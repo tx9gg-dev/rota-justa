@@ -1,0 +1,111 @@
+# Rota Justa
+
+Aplicativo de corridas para Jandaia do Sul (PR) e região. Começa como **site** (funciona no celular, iPhone e Android) e depois vira **app** nas lojas.
+
+```
+site/
+  index.html         escolha: passageiro ou motorista
+  passageiro/        app do passageiro (cadastro e login por CPF, cidade -> rua, corrida)
+  motorista/         app do motorista (cadastro, documentos, cláusulas, corridas)
+  shared/            código usado pelos dois (preço, CPF, mapa, busca de endereço)
+  termos/            termos e cláusulas em HTML (gerados de docs/)
+  prototipo/         protótipo de demonstração (sem banco)
+supabase/schema.sql  banco de dados, segurança (RLS) e funções
+docs/                cláusulas do motorista, termos do passageiro, privacidade (editáveis)
+tests/               testes (preço, CPF e telas)
+```
+
+Passageiro e motorista ficam em **pastas separadas**, cada um com a sua tela e o seu código. O que é comum (preço, CPF, mapa) fica em `shared/`.
+
+## 1. Banco de dados (Supabase)
+
+1. Crie uma conta em supabase.com e um projeto novo (região **South America (São Paulo)**).
+2. Abra **SQL Editor > New query**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**. Rode uma vez só.
+3. Em **Project Settings > API**, copie o **Project URL** e a chave **anon public**.
+4. Abra `site/shared/config.js` e cole os dois valores. **Nunca** coloque a chave `service_role` aí.
+5. Em **Authentication > URL Configuration**, ponha o endereço do seu site (veja o passo 3) em *Site URL*. Para testar sem e-mail de confirmação, desligue *Confirm email* em Authentication > Providers > Email (ligue de volta antes de lançar).
+6. Ative o tempo real: **Database > Replication** deve listar `corridas` e `motoristas` (o `schema.sql` já faz isso).
+
+**Virar administrador** (rode no SQL Editor, trocando o e-mail):
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'seu@email.com');
+```
+
+**Aprovar um motorista** (depois de conferir os documentos em Storage > documentos):
+
+```sql
+update public.motoristas set status = 'aprovado', aprovado_em = now() where placa = 'ABC1D23';
+```
+
+**Ajustar tarifas:** Table Editor > `tarifas_cidades`. Cada cidade tem `base` (cobre até `raio_km` do centro) e `km_extra` (cobrado por km acima do raio). Os valores que vêm prontos são exemplos.
+
+## 2. GitHub
+
+```bash
+cd rota-justa
+git remote add origin https://github.com/SEU-USUARIO/rota-justa.git
+git branch -M main
+git push -u origin main
+```
+
+Crie o repositório vazio no GitHub antes (sem README). Deixe **privado** enquanto o projeto estiver em desenvolvimento.
+
+## 3. Cloudflare Pages
+
+1. No painel da Cloudflare: **Workers & Pages > Create > Pages > Connect to Git** e escolha o repositório.
+2. **Build command:** deixe vazio. **Build output directory:** `site`.
+3. Clique em **Save and Deploy**. O site fica em `https://SEU-PROJETO.pages.dev`.
+4. Cada `git push` publica de novo, sozinho.
+5. Domínio próprio: Pages > Custom domains. Depois de ter o endereço final, volte ao Supabase (passo 1.5) e atualize a *Site URL*.
+
+Tudo roda sem build. Se um dia você quiser subdomínios separados, crie dois projetos Pages, um com o diretório `site/passageiro` e outro com `site/motorista`, e copie `shared/` para dentro de cada um.
+
+## 4. Do site para o app (iPhone e Android)
+
+Quando o site estiver estável, ele vira app com **Capacitor** (empacota o mesmo código). O que muda:
+
+- **GPS em segundo plano** para o motorista (plugin de geolocalização em segundo plano).
+- **Notificações push** para o motorista saber de um pedido com o app fechado.
+- **Conta de desenvolvedor:** Apple (cerca de US$ 99 por ano) e Google Play (cerca de US$ 25, uma vez). Confirme os valores atuais nos sites deles.
+- A Apple revisa o app e costuma pedir uma conta de teste e uma página de privacidade (já temos o texto em `docs/PRIVACIDADE.md`).
+
+## Som e avisos
+
+- **Motorista:** quando chega um pedido, toca um toque de chamada que repete a cada 3 segundos (e vibra, se o celular permitir) até ele **aceitar** ou tocar em **Agora não**. O sininho 🔔 no painel silencia.
+- **Passageiro:** toca um aviso curto quando o motorista aceita e quando ele chega.
+- Os sons são gerados no navegador (`site/shared/som.js`), sem arquivo de áudio.
+- **Limite do navegador:** o som só toca depois do primeiro toque na tela (o botão de ficar online já serve) e **só com o app aberto**. Com a tela bloqueada ou o app fechado, só notificação push resolve, e ela vem na fase do app de loja.
+
+## 5. Antes de abrir para o público
+
+- [ ] **Advogado** revisa `docs/` (cláusulas do motorista, termos, privacidade) e preenche os trechos entre `[COLCHETES]`. Depois rode `python3 scripts/md2html.py` e faça commit.
+- [ ] Conferir com a **prefeitura de Jandaia do Sul** se há lei municipal sobre transporte por aplicativo e se a plataforma precisa de credenciamento. Abrir o **CNPJ**.
+- [ ] Trocar o servidor de **mapa** (`TILE_URL`) por MapTiler ou Mapbox com chave própria. O da Esri e o da OpenStreetMap servem só para testar.
+- [ ] Trocar a **busca de endereço e rotas** (Nominatim, Photon, OSRM públicos) por um serviço pago, chamado por uma Edge Function do Supabase. Os públicos limitam o uso.
+- [ ] Colocar o **login por CPF** atrás de uma Edge Function com limite de tentativas (`email_por_cpf` hoje revela se um CPF tem conta).
+- [ ] Ligar a **confirmação de e-mail** e configurar um remetente de e-mail próprio no Supabase.
+- [ ] Conferir o nome **Rota Justa** no **INPI** (busca de marcas, classes de transporte e tecnologia), no **registro.br** (domínio) e nas lojas de aplicativos. Só assim você sabe se está livre.
+- [ ] Escolher e documentar o **modelo de receita** (cláusula 8 do motorista).
+- [ ] Teste real com 3 ou 4 dos seus motoristas, com celulares diferentes.
+
+## O que ainda não está feito
+
+Painel de administração (hoje é pelo painel do Supabase), locais salvos (Casa/Trabalho), tema escuro, assistente de IA, push, GPS em segundo plano, e o motorista trocar de veículo. Estão no protótipo (`site/prototipo/`) ou na lista de próximos passos.
+
+## Testes
+
+```bash
+node tests/unit.mjs                                     # CPF e preço, só precisa do Node
+NODE_PATH=$(npm root -g) node tests/smoke.mjs           # telas, com Supabase falso (precisa de Playwright)
+```
+
+Esses testes **não** falam com um Supabase de verdade. O primeiro teste de ponta a ponta com o banco real precisa ser feito por você depois do passo 1.
+
+## Segurança em resumo
+
+- Cada tabela tem RLS ligado. A chave `anon` no site só alcança o que as políticas permitem.
+- CPF, telefone, CNH e documentos ficam em tabelas separadas, visíveis só ao dono e ao admin. O parceiro da corrida vê nome, foto, nota e o carro.
+- O **preço, o código de 4 dígitos e quem pode aceitar, iniciar ou finalizar** são decididos no servidor (funções SQL). O navegador não consegue burlar.
+- Ninguém muda o próprio papel, CPF, status de aprovação ou nota.
