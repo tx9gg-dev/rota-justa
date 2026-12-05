@@ -58,3 +58,18 @@ export function reduzirFoto(file, lado = 400) {
 }
 
 export const LOGO = `<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#0B5F63"/><path d="M15 50 C 15 38, 30 42, 32 32 S 40 26, 46 28" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="15" cy="50" r="4" fill="#DFF1EC"/><path d="M46 8c-6 0-10 4.4-10 10 0 7.5 10 17 10 17s10-9.5 10-17c0-5.6-4-10-10-10z" fill="#FF6B57"/><circle cx="46" cy="18" r="3.5" fill="#fff"/></svg>`;
+
+/** Traduz erros do login e cadastro do Supabase para uma frase que a pessoa entende. */
+export function msgAuth(e, fase = 'cadastro') {
+  const m = String((e && (e.message || e.msg)) || '').toLowerCase();
+  const c = e && (e.code || e.error_code);
+  console.error('Erro de autenticação:', e);
+  if (/already|registered|exists/.test(m) || c === 'user_already_exists') return 'Este e-mail já tem conta. Toque em Entrar, ou em "Esqueci minha senha".';
+  if (/database error|saving new user/.test(m)) return 'O banco recusou o cadastro (CPF já usado ou configuração do banco). Código: ' + (c || 'database');
+  if (/rate limit|too many|over_.*limit/.test(m) || c === 'over_email_send_rate_limit' || c === 'over_request_rate_limit') return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+  if (/password/.test(m) && fase === 'cadastro') return 'A senha foi recusada. Use pelo menos 8 caracteres, com letras e números.';
+  if (/email.*not.*confirmed|not confirmed/.test(m)) return 'Falta confirmar o e-mail. Abra o link que enviamos para a sua caixa de entrada.';
+  if (/invalid login|invalid_credentials/.test(m) || c === 'invalid_credentials') return 'CPF/e-mail ou senha incorretos.';
+  if (/failed to fetch|network/.test(m)) return 'Sem conexão com o servidor. Confira a internet.';
+  return 'Não foi possível ' + (fase === 'cadastro' ? 'criar a conta' : 'entrar') + ': ' + ((e && e.message) || 'erro desconhecido');
+}

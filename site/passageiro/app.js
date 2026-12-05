@@ -1,6 +1,6 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, CIDADE_BASE, VERSAO_TERMOS } from '../shared/config.js';
-import { $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
+import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { TARIFAS_PADRAO, calcularPreco } from '../shared/pricing.js';
 import { iniciarAudio, aviso } from '../shared/som.js';
@@ -578,7 +578,7 @@ async function fazerLogin() {
       email = data;
     }
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-    if (error) throw new Error('CPF/e-mail ou senha incorretos.');
+    if (error) throw new Error(msgAuth(error, 'login'));
   } catch (e) {
     setErro(msgErro(e));
     b.disabled = false;
@@ -600,7 +600,7 @@ async function fazerCadastro() {
     options: { data: { nome, cpf: digits(cpf), telefone: tel, role: 'passageiro', termos_versao: VERSAO_TERMOS } },
   });
   if (error) {
-    setErro('Não foi possível criar a conta. Confira se o CPF e o e-mail já não estão cadastrados.');
+    setErro(msgAuth(error));
     b.disabled = false;
     return;
   }

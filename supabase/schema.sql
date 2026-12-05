@@ -505,3 +505,8 @@ grant select on public.tarifas_cidades to anon;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
 grant execute on function public.email_por_cpf(text) to anon;
+
+-- O Supabase cria o perfil do novo usuário por esta função. Sem estas permissões o cadastro falha
+-- com "Database error saving new user" em projetos novos.
+grant usage on schema public to supabase_auth_admin;
+grant execute on function public.handle_new_user() to supabase_auth_admin;

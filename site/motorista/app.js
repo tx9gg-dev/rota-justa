@@ -1,6 +1,6 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, VERSAO_TERMOS } from '../shared/config.js';
-import { $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
+import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
 import { rota } from '../shared/geo.js';
@@ -540,7 +540,7 @@ async function fazerLogin() {
       email = data;
     }
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-    if (error) throw new Error('CPF/e-mail ou senha incorretos.');
+    if (error) throw new Error(msgAuth(error, 'login'));
   } catch (e) { setErro(msgErro(e)); b.disabled = false; }
 }
 
@@ -558,7 +558,7 @@ async function fazerCadastro() {
     email, password: senha,
     options: { data: { nome, cpf: digits(cpf), telefone: tel, role: 'motorista', termos_versao: VERSAO_TERMOS } },
   });
-  if (error) { setErro('Não foi possível criar a conta. Confira se o CPF e o e-mail já não estão cadastrados.'); b.disabled = false; return; }
+  if (error) { setErro(msgAuth(error)); b.disabled = false; return; }
   if (!data.session) ir('confirme');
 }
 
