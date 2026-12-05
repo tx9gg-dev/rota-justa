@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rota Justa · protótipo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--teal:#0B5F63;--teal2:#0F7C80;--mint:#DFF1EC;--coral:#FF6B57;--coral2:#FF8A6B;--ink:#10282A;--sand:#FFF6EE;--muted:#6B8587;--line:#E3EEEC}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--sand);color:var(--ink);min-height:100vh}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.hero{max-width:1000px;margin:0 auto;padding:36px 20px 8px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:14px;align-items:center}
+.brand h1{font-size:32px;letter-spacing:-.5px;color:var(--teal)}
+.brand p{color:var(--muted);font-size:15px;max-width:380px}
+.notes{font-size:12px;color:var(--muted);background:#fff;border:1px dashed #E8CDBB;padding:8px 12px;border-radius:12px;max-width:330px}
+.stage{display:flex;flex-wrap:wrap;gap:44px;justify-content:center;padding:28px 16px}
+.col h3{text-align:center;margin-bottom:12px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--teal)}
+.phone{position:relative;width:340px;height:700px;border:10px solid var(--ink);border-radius:46px;overflow:hidden;background:#DCEBE7;box-shadow:0 24px 50px rgba(16,40,42,.25)}
+.map{position:absolute;inset:0;z-index:0;background:#DCEBE7}
+.nomap{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:70px 30px;text-align:center;color:var(--muted);font-size:13px}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:90px;height:22px;background:var(--ink);border-radius:20px;z-index:5}
+.pbtn{position:absolute;top:40px;right:12px;z-index:4;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px rgba(16,40,42,.25);padding:0;line-height:0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sheet,#fff);border-radius:28px 28px 0 0;padding:20px 18px 22px;max-height:62%;overflow:auto;box-shadow:0 -10px 30px rgba(11,95,99,.18);z-index:4}
+.sheet.tall{max-height:78%}
+.sheet h2{font-size:20px;line-height:1.2;margin-bottom:10px;letter-spacing:-.3px}
+.sheet h4{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--teal);margin:14px 0 2px}
+.hi{color:var(--muted);font-size:13px;margin-bottom:2px}
+.hint{font-size:12px;color:var(--muted);margin:8px 0}
+.ai{display:flex;gap:8px;background:var(--mint);border-radius:16px;padding:6px 6px 6px 14px;align-items:center}
+.ai input{flex:1;border:0;background:none;outline:none;font:inherit;font-size:13px;color:var(--ink);min-width:0}
+.ai button{width:36px;height:36px;border-radius:12px;background:var(--teal);color:#fff;font-size:16px}
+.pick{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
+.pick select,.fl input{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;font:inherit;font-size:14px;color:var(--ink);background:var(--sheet,#fff);min-width:0}
+.list{display:flex;flex-direction:column;gap:2px}
+.row{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:11px 4px;border-bottom:1px solid var(--line);width:100%}
+.row b{display:block;font-size:15px}
+.row small{color:var(--muted);font-size:12px}
+.row em{font-style:normal;font-weight:700;color:var(--teal);background:var(--mint);padding:5px 10px;border-radius:10px;font-size:13px;flex:none}
+.row .x{color:var(--coral);font-size:20px;padding:0 6px}
+.back{color:var(--teal);font-weight:600;font-size:14px;margin-bottom:8px}
+.note{background:#FFF0EB;color:#B4422F;font-size:12.5px;padding:9px 12px;border-radius:12px;margin-bottom:10px}
+.price{background:var(--teal);color:#fff;border-radius:18px;padding:14px 16px;margin:6px 0 12px;display:flex;flex-direction:column}
+.price span{font-size:12px;opacity:.8}
+.price strong{font-size:34px;letter-spacing:-1px;line-height:1.1}
+.price small{font-size:12px;opacity:.85}
+.share{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--mint);padding:10px 14px;border-radius:14px;margin-bottom:12px}
+.share b{display:block;font-size:14px}.share small{font-size:12px;color:var(--muted)}
+.sw{width:46px;height:27px;border-radius:20px;background:#C3D5D2;position:relative;flex:none;transition:.2s}
+.sw i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--coral)}.sw.on i{left:22px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:8px 13px;border-radius:12px;background:var(--sheet,#fff);border:1.5px solid var(--line);font-size:13px;font-weight:600}
+.chip.on{border-color:var(--coral);background:#FFF0EB;color:#B4422F}
+.btn{width:100%;margin-top:12px;padding:15px;border-radius:16px;background:linear-gradient(135deg,var(--coral),var(--coral2));color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 18px rgba(255,107,87,.35)}
+.btn.teal{background:var(--teal);box-shadow:0 8px 18px rgba(11,95,99,.3)}
+.ghostbtn{width:100%;margin-top:8px;padding:11px;border-radius:14px;color:var(--muted);font-weight:600;font-size:14px}
+.radar{position:relative;height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.radar i{position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid var(--coral);animation:rad 2.4s infinite;opacity:0}
+.radar i:nth-child(2){animation-delay:.8s}.radar i:nth-child(3){animation-delay:1.6s}
+.radar:after{content:"";width:16px;height:16px;border-radius:50%;background:var(--coral);position:relative}
+@keyframes rad{0%{transform:scale(.5);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.driver,.dhead{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.dhead .sw{margin-left:8px}
+.av{border-radius:50%;background:var(--mint);color:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;background-size:cover;background-position:center}
+.driver small,.dhead small{display:block;color:var(--muted);font-size:12.5px}
+.etaRow{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0}
+.etaRow strong{font-size:26px;color:var(--teal)}
+.bar{height:8px;border-radius:8px;background:var(--mint);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal2),var(--coral));border-radius:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stats div{background:var(--mint);border-radius:14px;padding:9px 10px}
+.stats small{display:block;font-size:11px;color:var(--muted)}.stats b{font-size:17px;color:var(--teal)}
+.req{border:2px solid var(--coral);border-radius:18px;padding:14px;background:#FFF8F5;animation:pop .35s}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.req .who{display:flex;gap:10px;align-items:center;margin-bottom:6px;font-size:13px}
+.req .big{font-size:30px;font-weight:800;color:var(--teal);letter-spacing:-1px}
+.req p{font-size:13px;margin:3px 0;color:var(--ink)}
+.req .tag{display:inline-block;background:var(--teal);color:#fff;font-size:11px;padding:3px 9px;border-radius:20px;margin-top:6px}
+.stars{display:flex;gap:6px;margin:8px 0}
+.stars button{font-size:26px;color:#D5E1DF}.stars button.on{color:#FFB547}
+.pf{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 14px}
+.up{background:var(--mint);color:var(--teal);font-weight:600;font-size:13px;padding:8px 14px;border-radius:12px;cursor:pointer}
+.fl{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.fl span{width:74px;flex:none}
+.docs{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.docs div{display:flex;justify-content:space-between;font-size:13px;background:var(--mint);padding:8px 12px;border-radius:10px}
+.docs b{color:var(--teal);font-size:12px}
+.leaflet-container{font-family:inherit;background:#DCEBE7}
+.leaflet-control-attribution{font-size:8px!important;background:rgba(255,255,255,.7)!important}
+.leaflet-tooltip.bt{background:#fff;border:0;box-shadow:0 2px 6px rgba(16,40,42,.2);color:#0B5F63;font-weight:700;font-size:10px;padding:2px 7px;border-radius:8px}
+.leaflet-tooltip.bt:before{display:none}
+.carico{width:26px;height:26px}
+.carico svg{width:26px;height:26px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.ghostcar{opacity:.55}
+.destpin{width:18px;height:18px;background:var(--teal);border:3px solid #fff;border-radius:5px;transform:rotate(45deg);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sheet{color:var(--ink)}
+.row .grow{flex:1;text-align:left;min-width:0}
+.row .grow b{display:block;font-size:15px}
+.row .grow small{color:var(--muted);font-size:12px}
+.row em{margin:0 4px}
+.moon{margin-left:auto;width:34px;height:34px;border-radius:50%;background:var(--mint);color:var(--teal);font-size:16px;flex:none}
+.codein{width:100%;text-align:center;letter-spacing:10px;border:2px solid var(--line);border-radius:14px;padding:10px;background:var(--sheet,#fff);color:var(--ink);font:inherit;font-size:28px;font-weight:800;margin:6px 0}
+.code{background:var(--mint);border-radius:16px;padding:10px 14px;margin:8px 0;text-align:center}
+.code b{display:block;font-size:34px;letter-spacing:8px;color:var(--teal)}
+.code small{display:block;color:var(--muted);font-size:12px}
+.sosbtn{width:100%;margin-top:10px;padding:11px;border-radius:14px;border:1.5px solid var(--coral);color:#B4422F;font-weight:700;font-size:14px}
+.receipt{background:var(--mint);border-radius:16px;padding:6px 14px;margin-bottom:8px}
+.rrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.07);font-size:13px}
+.rrow:last-child{border:0}.rrow span{color:var(--muted)}.rrow b{text-align:right}
+.phone.dark{--ink:#E8F3F1;--mint:#1B3F42;--line:#274A4D;--muted:#93B0B2;--sheet:#10282A;--teal:#2A8F8A}
+.phone.dark .req{background:#1B3F42}
+.phone.dark .note,.phone.dark .chip.on{background:#3A2A26;color:#FFB4A6}
+.phone.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.phone.dark .leaflet-container{background:#1b2a2c}
+.phone.dark .pbtn{border-color:#10282A}
+.phone.dark .leaflet-tooltip.bt{background:#10282A;color:#9FE3DC}
+.trip{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.rp{display:flex;align-items:center;gap:12px;padding:10px 12px;text-align:left;width:100%}
+.rp+.rp{border-top:1px solid var(--line)}
+.rp span{flex:1;min-width:0}
+.rp small{display:block;font-size:11px;color:var(--muted)}
+.rp b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp u{font-size:12px;color:var(--teal);font-weight:600;text-decoration:none}
+.rp .dot{width:12px;height:12px;border-radius:50%;background:var(--coral);flex:none}
+.rp .dot.sq{border-radius:3px;background:var(--teal)}
+.identity{max-width:1000px;margin:0 auto;padding:10px 20px 20px}
+.identity h3{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--teal);margin-bottom:12px}
+.sw-row{display:flex;flex-wrap:wrap;gap:12px}
+.pal{width:130px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 4px 12px rgba(16,40,42,.08);font-size:12px}
+.pal div{height:64px}.pal p{padding:8px 10px;color:var(--muted)}.pal b{display:block;color:var(--ink)}
+.actions{text-align:center;padding:6px 0 40px}
+.actions button{background:var(--teal);color:#fff;padding:12px 22px;border-radius:14px;font-weight:600}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="brand">
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-label="logo"><rect width="64" height="64" rx="18" fill="#0B5F63"/><path d="M15 50 C 15 38, 30 42, 32 32 S 40 26, 46 28" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="15" cy="50" r="4" fill="#DFF1EC"/><path d="M46 8c-6 0-10 4.4-10 10 0 7.5 10 17 10 17s10-9.5 10-17c0-5.6-4-10-10-10z" fill="#FF6B57"/><circle cx="46" cy="18" r="3.5" fill="#fff"/></svg>
+    <div><h1>Rota Justa</h1><p>Corrida com preço justo, do centro de Jandaia do Sul até Maringá.</p></div>
+  </div>
+  <div class="notes">Mapa real (OpenStreetMap): precisa de internet para carregar o mapa e as rotas. Nome, cores e preços são exemplos.</div>
+</header>
+
+<main class="stage">
+  <section class="col"><h3>Passageiro</h3>
+    <div class="phone"><div class="map" id="mapP"></div><div class="notch"></div><button class="pbtn" id="pbP" data-act="prof" data-who="p" aria-label="Perfil"></button><div class="sheet" id="sheetP"></div></div>
+  </section>
+  <section class="col"><h3>Motorista</h3>
+    <div class="phone" id="phoneD"><div class="map" id="mapD"></div><div class="notch"></div><button class="pbtn" id="pbD" data-act="prof" data-who="d" aria-label="Perfil"></button><div class="sheet" id="sheetD"></div></div>
+  </section>
+</main>
+
+<section class="identity">
+  <h3>Identidade visual</h3>
+  <div class="sw-row">
+    <div class="pal"><div style="background:#0B5F63"></div><p><b>Verde-turquesa profundo</b>#0B5F63</p></div>
+    <div class="pal"><div style="background:#FF6B57"></div><p><b>Coral quente</b>#FF6B57</p></div>
+    <div class="pal"><div style="background:#DFF1EC"></div><p><b>Menta</b>#DFF1EC</p></div>
+    <div class="pal"><div style="background:#FFF6EE"></div><p><b>Areia</b>#FFF6EE</p></div>
+    <div class="pal"><div style="background:#10282A"></div><p><b>Tinta</b>#10282A</p></div>
+  </div>
+</section>
+
+<div class="actions"><button id="reset">Reiniciar demonstração</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const HAS_L=typeof L!=='undefined';
+const CENTER=[-23.6000,-51.6458];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+
+/* Cidades vizinhas: coordenadas aproximadas do centro de cada cidade e preço fixo de exemplo */
+const CITIES={
+  cambira:{n:'Cambira',lat:-23.5847,lng:-51.5736,p:38},
+  marumbi:{n:'Marumbi',lat:-23.7094,lng:-51.6417,p:40},
+  mandaguari:{n:'Mandaguari',lat:-23.5469,lng:-51.6700,p:45},
+  apucarana:{n:'Apucarana',lat:-23.5510,lng:-51.4610,p:48},
+  bomsucesso:{n:'Bom Sucesso',lat:-23.7050,lng:-51.7679,p:55},
+  maringa:{n:'Maringá',lat:-23.4205,lng:-51.9331,p:95},
+  londrina:{n:'Londrina',lat:-23.3045,lng:-51.1696,p:150}
+};
+
+/* Nomes de bairros achados em anúncios de imóveis (lista incompleta, sem coordenadas) */
+const SUGESTOES=['Jardim Vila Operária','Jardim Santa Rita','Jardim Universitário','Jardim Imperial','Jardim Canadá','Jardim Villar'];
+const ls={
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let bairros=ls.get('tc_bairros',null)||[{n:'Centro',lat:CENTER[0],lng:CENTER[1]}];
+const prof={
+  p:Object.assign({name:'Tiago',phone:'',photo:'',pay:'Pix',emerg:'',emergPhone:''},ls.get('tc_pp',{})),
+  d:Object.assign({name:'Carlos M.',phone:'',photo:'',car:'Onix',color:'Prata',plate:'ABC1D23'},ls.get('tc_pd',{}))
+};
+const saveProf=who=>ls.set(who==='p'?'tc_pp':'tc_pd',prof[who]);
+const saveBairros=()=>ls.set('tc_bairros',bairros);
+
+const S={phase:'idle',pScreen:'home',dScreen:'main',prevP:'home',dest:null,shared:false,pay:prof.p.pay,
+  pickup:null,aiNote:null,aiErr:null,sched:null,online:true,declined:false,
+  earn:0,rides:0,stars:0,rideRoute:null,pickRoute:null,tok:0,code:null,codeErr:'',sos:false,receipt:null};
+let raf=0;
+let placing=null;
+let saved=ls.get('tc_saved',[]),history=ls.get('tc_hist',[]),dark=ls.get('tc_dark',false),carPos=null;
+let results=[],searchMsg='',presults=[],pMsg='';
+const toPick=b=>({name:b.n,lat:b.lat,lng:b.lng});
+S.pickup=toPick(bairros[0]);
+
+/* ---------- geometria e preço ---------- */
+const rad=x=>x*Math.PI/180;
+function hav(a,b){
+  const R=6371,dLat=rad(b[0]-a[0]),dLng=rad(b[1]-a[1]);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+const bearing=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(rad(a[0])),b[0]-a[0])*180/Math.PI;
+const cityDest=k=>({name:CITIES[k].n,lat:CITIES[k].lat,lng:CITIES[k].lng,inter:true,fixed:CITIES[k].p});
+const destOfSaved=x=>({name:x.name,lat:x.lat,lng:x.lng,inter:hav([S.pickup.lat,S.pickup.lng],[x.lat,x.lng])>15});
+const fmtDate=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const bairroDest=b=>({name:b.n,lat:b.lat,lng:b.lng,inter:false});
+const pickLL=()=>[S.pickup.lat,S.pickup.lng];
+const kmOf=d=>hav(pickLL(),[d.lat,d.lng])*1.3;
+const basePrice=d=>d.fixed?d.fixed:(d.inter?Math.round(8+1.9*kmOf(d)):Math.max(8,Math.round(6+2.5*kmOf(d))));
+const tripMin=d=>Math.max(3,Math.ceil(kmOf(d)/(d.inter?60:25)*60));
+const price=()=>S.shared?Math.round(basePrice(S.dest)*.65):basePrice(S.dest);
+const driverStart=()=>[S.pickup.lat+0.007,S.pickup.lng-0.007];
+const arriveMin=()=>Math.max(2,Math.ceil(hav(driverStart(),pickLL())*1.3/25*60));
+
+async function route(a,b){
+  try{
+    const c=new AbortController();const t=setTimeout(()=>c.abort(),4000);
+    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`,{signal:c.signal});
+    clearTimeout(t);
+    const j=await r.json();
+    return j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+  }catch(e){return [a,b]}
+}
+function loadRide(){
+  S.rideRoute=null;const tok=S.tok;
+  route(pickLL(),[S.dest.lat,S.dest.lng]).then(r=>{if(tok===S.tok&&S.dest){S.rideRoute=r;drawDyn()}});
+}
+
+/* ---------- mapas reais (Leaflet) ---------- */
+const maps=[];
+function makeMap(id){
+  const el=$('#'+id);
+  if(!HAS_L){el.innerHTML='<div class="nomap">O mapa não carregou. Abra este arquivo com internet para ver o mapa real de Jandaia do Sul.</div>';return null}
+  const m=L.map(el,{zoomControl:false,attributionControl:false}).setView(CENTER,14);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(m);
+  L.control.attribution({position:'topleft',prefix:false}).addAttribution('Tiles © Esri').addTo(m);
+  const mp={m,g:L.layerGroup().addTo(m),car:null,key:''};
+  maps.push(mp);
+  setTimeout(()=>m.invalidateSize(),150);
+  return mp;
+}
+const mapP=makeMap('mapP'),mapD=makeMap('mapD');
+function setMapDest(ll){
+  const km=hav(pickLL(),ll);
+  S.dest={name:'Ponto marcado no mapa',lat:ll[0],lng:ll[1],inter:km>15};
+  S.shared=false;S.aiNote=null;S.sched=null;S.pScreen='confirm';loadRide();render();
+  const tok=S.tok;
+  fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&accept-language=pt-BR&lat='+ll[0]+'&lon='+ll[1])
+    .then(r=>r.json()).then(o=>{
+      const a=o.address||{};
+      if(tok!==S.tok||!S.dest||S.dest.lat!==ll[0]||!a.road)return;
+      S.dest.name=a.road+(a.house_number?', '+a.house_number:'')+(a.suburb?' · '+a.suburb:'');render();
+    }).catch(()=>{});
+}
+if(mapP)mapP.m.on('click',e=>{
+  if(S.pScreen==='mappick'){setMapPick([+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)]);return}
+  if(S.pScreen==='mapdest'){setMapDest([+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)]);return}
+  if(S.pScreen!=='bairros')return;
+  const n=placing||prompt('Nome do bairro que você clicou:');
+  placing=null;
+  if(!n||!n.trim())return;
+  bairros.push({n:n.trim(),lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)});
+  saveBairros();render();
+});
+
+const carIcon=cls=>L.divIcon({className:cls||'',iconSize:[26,26],iconAnchor:[13,13],
+  html:'<div class="carico"><svg viewBox="0 0 26 26"><rect x="5" y="1" width="16" height="24" rx="7" fill="#0B5F63" stroke="#fff" stroke-width="2"/><rect x="8" y="6" width="10" height="7" rx="2.5" fill="#FF6B57"/></svg></div>'});
+
+function moveCar(pos,ang){
+  carPos=pos;
+  maps.forEach(mp=>{
+    if(!mp.car)mp.car=L.marker(pos,{icon:carIcon(),interactive:false,zIndexOffset:1000}).addTo(mp.m);
+    mp.car.setLatLng(pos);
+    const el=mp.car.getElement();
+    if(el&&el.firstChild)el.firstChild.style.transform=`rotate(${ang}deg)`;
+  });
+}
+function hideCar(){maps.forEach(mp=>{if(mp.car){mp.car.remove();mp.car=null}})}
+
+function drawDyn(){
+  if(!HAS_L)return;
+  const confirm=S.phase==='idle'&&S.pScreen==='confirm'&&S.dest;
+  const rideLine=S.rideRoute||(S.dest?[pickLL(),[S.dest.lat,S.dest.lng]]:null);
+  maps.forEach(mp=>{
+    mp.g.clearLayers();
+    if(S.phase==='idle'){
+      bairros.forEach(b=>{
+        L.circleMarker([b.lat,b.lng],{radius:5,color:'#fff',weight:2,fillColor:'#0B5F63',fillOpacity:1})
+          .bindTooltip(b.n,{permanent:true,direction:'top',offset:[0,-4],className:'bt'}).addTo(mp.g);
+      });
+      if(!confirm){
+        [[.004,.003],[-.003,.006],[.002,-.005]].forEach(o=>
+          L.marker([S.pickup.lat+o[0],S.pickup.lng+o[1]],{icon:carIcon('ghostcar'),interactive:false}).addTo(mp.g));
+      }
+    }
+    if(confirm&&rideLine)L.polyline(rideLine,{color:'#FF6B57',weight:5,dashArray:'1 9',lineCap:'round'}).addTo(mp.g);
+    if(S.phase==='arriving'&&S.pickRoute)L.polyline(S.pickRoute,{color:'#FF6B57',weight:5,lineCap:'round'}).addTo(mp.g);
+    if((S.phase==='waiting'||S.phase==='riding')&&rideLine)L.polyline(rideLine,{color:'#FF6B57',weight:5,lineCap:'round'}).addTo(mp.g);
+    L.circleMarker(pickLL(),{radius:9,color:'#fff',weight:3,fillColor:'#FF6B57',fillOpacity:1}).addTo(mp.g);
+    if(S.dest&&(confirm||S.phase!=='idle')){
+      L.marker([S.dest.lat,S.dest.lng],{icon:L.divIcon({className:'',html:'<div class="destpin"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false})
+        .bindTooltip(S.dest.name,{permanent:true,direction:'right',offset:[12,0],className:'bt'}).addTo(mp.g);
+    }
+    /* enquadra o mapa só quando a situação muda */
+    const key=[S.phase,S.pScreen==='confirm',S.dest&&S.dest.name,S.pickup.name+S.pickup.lat,!!S.rideRoute,!!S.pickRoute].join('|');
+    if(key!==mp.key){
+      mp.key=key;
+      let pts=null;
+      if(S.phase==='arriving')pts=(S.pickRoute||[driverStart(),pickLL()]);
+      else if(S.phase==='waiting'||S.phase==='riding'||confirm||S.phase==='requested')pts=S.dest?(S.rideRoute||rideLine):null;
+      if(pts&&pts.length>1)mp.m.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[28,60],paddingBottomRight:[28,300],animate:false,maxZoom:16});
+      else mp.m.setView(pickLL(),14,{animate:false});
+    }
+  });
+}
+
+function animate(pts,ms,totalMin,done){
+  cancelAnimationFrame(raf);
+  if(pts.length<2)pts=[pts[0],pts[0]];
+  const cum=[0];
+  for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+  const tot=cum[cum.length-1]||1e-6;
+  const t0=performance.now();
+  const tok=S.tok;
+  function step(now){
+    if(tok!==S.tok)return;
+    const k=Math.min(1,(now-t0)/ms),d=k*tot;
+    let i=1;while(i<cum.length-1&&cum[i]<d)i++;
+    const a=pts[i-1],b=pts[i],seg=(cum[i]-cum[i-1])||1e-9;
+    const f=Math.min(1,Math.max(0,(d-cum[i-1])/seg));
+    if(HAS_L)moveCar([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],bearing(a,b));
+    document.querySelectorAll('.eta').forEach(e=>e.textContent=Math.max(1,Math.ceil((1-k)*totalMin))+' min');
+    document.querySelectorAll('.bar i').forEach(e=>e.style.width=(k*100)+'%');
+    if(k<1)raf=requestAnimationFrame(step);else if(done)done();
+  }
+  raf=requestAnimationFrame(step);
+}
+
+/* ---------- telas ---------- */
+const ini=n=>(n||'?').trim().charAt(0).toUpperCase()||'?';
+const av=(p,sz)=>`<div class="av" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.42)}px;${p.photo?`background-image:url('${p.photo}');color:transparent`:''}">${esc(ini(p.name))}</div>`;
+const carLine=()=>`${esc(prof.d.car)} ${esc(prof.d.color.toLowerCase())} · ${esc(prof.d.plate)}`;
+
+function receiptSheet(){
+  const h=history[S.receipt.i];
+  if(!h){S.receipt=null;return ''}
+  return `<button class="back" data-act="recback">‹ Voltar</button><h2>Recibo da corrida</h2>
+  <div class="receipt">
+  <div class="rrow"><span>Número</span><b>#${esc(h.id)}</b></div>
+  <div class="rrow"><span>Data</span><b>${fmtDate(h.t)}</b></div>
+  <div class="rrow"><span>Saída</span><b>${esc(h.from)}</b></div>
+  <div class="rrow"><span>Destino</span><b>${esc(h.to)}</b></div>
+  <div class="rrow"><span>Distância</span><b>~${h.km} km</b></div>
+  <div class="rrow"><span>Motorista</span><b>${esc(h.driver)}<br>${esc(h.car)} · ${esc(h.plate)}</b></div>
+  <div class="rrow"><span>Passageiro</span><b>${esc(h.pass)}</b></div>
+  <div class="rrow"><span>Pagamento</span><b>${esc(h.pay)}${h.shared?' · carro dividido':''}</b></div>
+  <div class="rrow"><span>Total</span><b style="font-size:18px">R$ ${h.price}</b></div></div>
+  <p class="hint">Valor pago direto ao motorista. O app não cobrou nada.</p>`;
+}
+function histBlock(who){
+  if(!history.length)return '<h4>Histórico de corridas</h4><p class="hint">Suas corridas vão aparecer aqui, com o recibo.</p>';
+  return `<h4>Histórico de corridas</h4><div class="list">${history.slice(0,5).map((h,i)=>`<button class="row" data-act="rec" data-i="${i}" data-who="${who}"><span><b>${esc(h.to)}</b><small>${fmtDate(h.t)} · ${esc(h.pay)}</small></span><em>R$ ${h.price}</em></button>`).join('')}</div>`;
+}
+function sosSheet(){
+  const loc=carPos||pickLL();
+  const lat=loc[0].toFixed(5),lng=loc[1].toFixed(5);
+  const msg=`Preciso de ajuda. Estou numa corrida pelo app Rota Justa, no carro ${prof.d.car} ${prof.d.color}, placa ${prof.d.plate}, motorista ${prof.d.name}. Minha localização: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
+  const ph=(prof.p.emergPhone||'').replace(/\D/g,'');
+  const wa=ph.length>=10?`https://wa.me/${ph.length<=11?'55'+ph:ph}?text=${encodeURIComponent(msg)}`:'';
+  return `<button class="back" data-act="sosoff">‹ Voltar à corrida</button><h2>Emergência</h2>
+  <p class="hint">Compartilhe sua localização, o carro e a placa com alguém de confiança.</p>
+  ${wa?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${wa}" target="_blank" rel="noopener">Enviar localização para ${esc(prof.p.emerg||'o contato')}</a>`:'<div class="note">Cadastre um contato de emergência (com celular) no seu perfil para enviar por WhatsApp.</div>'}
+  <a class="btn teal" style="display:block;text-align:center;text-decoration:none" href="tel:190">Ligar para a polícia (190)</a>`;
+}
+function profileSheet(who){
+  if(S.receipt&&S.receipt.who===who)return receiptSheet();
+  const p=prof[who];
+  const isP=who==='p';
+  return `<button class="back" data-act="pback" data-who="${who}">‹ Voltar</button>
+  <h2>${isP?'Meu perfil':'Perfil do motorista'}</h2>
+  <div class="pf">${av(p,88)}<label class="up">${p.photo?'Trocar foto':'Adicionar foto'}<input type="file" accept="image/*" data-who="${who}" hidden></label></div>
+  <label class="fl"><span>Nome</span><input data-f="name" data-who="${who}" value="${esc(p.name)}"></label>
+  <label class="fl"><span>Celular</span><input data-f="phone" data-who="${who}" inputmode="tel" placeholder="(43) 9 0000-0000" value="${esc(p.phone)}"></label>
+  ${isP?`<h4>Pagamento preferido</h4><div class="chips">${['Pix','Débito','Crédito','Dinheiro'].map(x=>`<button class="chip ${p.pay===x?'on':''}" data-act="ppay" data-v="${x}">${x}</button>`).join('')}</div>
+  <div class="stats" style="margin-top:14px"><div><small>Corridas</small><b>${S.rides}</b></div><div><small>Nota</small><b>4,8</b></div><div><small>Cidade</small><b style="font-size:13px">Jandaia</b></div></div>
+  <h4>Contato de emergência</h4>
+  <label class="fl"><span>Nome</span><input data-f="emerg" data-who="p" value="${esc(p.emerg)}"></label>
+  <label class="fl"><span>Celular</span><input data-f="emergPhone" data-who="p" inputmode="tel" placeholder="(43) 9 0000-0000" value="${esc(p.emergPhone)}"></label>
+  ${histBlock('p')}`
+  :`<label class="fl"><span>Carro</span><input data-f="car" data-who="d" value="${esc(p.car)}"></label>
+  <label class="fl"><span>Cor</span><input data-f="color" data-who="d" value="${esc(p.color)}"></label>
+  <label class="fl"><span>Placa</span><input data-f="plate" data-who="d" value="${esc(p.plate)}"></label>
+  <h4>Documentos</h4><div class="docs"><div>CNH com atividade remunerada<b>✓ Verificado</b></div><div>Documento do carro (CRLV)<b>✓ Verificado</b></div><div>Seguro APP em dia<b>✓ Verificado</b></div></div>
+  <p class="hint">Os documentos aparecem como verificados só para ilustrar. No app de verdade, você aprova cada motorista antes dele rodar.</p>
+  ${histBlock('d')}`}`;
+}
+
+function renderP(){
+  if(!S.pickup)S.pickup=toPick(bairros[0]||{n:'Centro',lat:CENTER[0],lng:CENTER[1]});
+  let h='',tall=false;
+  if(S.pScreen==='profile'){h=profileSheet('p');tall=true}
+  else if(S.pScreen==='bairros'){
+    tall=true;
+    h=`<button class="back" data-act="bback">‹ Voltar</button><h2>Bairros de Jandaia do Sul</h2>
+    <div class="note">${placing?'Agora toque no mapa, em cima de: <b>'+esc(placing)+'</b>':'Toque num nome abaixo e depois no ponto do mapa. Ou toque direto no mapa e digite um nome novo. Fica salvo neste navegador.'}</div>
+    ${SUGESTOES.filter(n=>!bairros.some(b=>b.n===n)).length?`<h4>Falta marcar no mapa</h4><div class="chips">${SUGESTOES.filter(n=>!bairros.some(b=>b.n===n)).map(n=>`<button class="chip ${placing===n?'on':''}" data-act="bplace" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
+    <h4>Já marcados</h4>
+    <div class="list">${bairros.map((b,i)=>`<div class="row"><span><b>${esc(b.n)}</b><small>${b.lat.toFixed(4)}, ${b.lng.toFixed(4)}</small></span>${bairros.length>1?`<button class="x" data-act="bdel" data-i="${i}" aria-label="Remover">×</button>`:''}</div>`).join('')}</div>
+    <button class="ghostbtn" data-act="bexport">Copiar lista (JSON)</button>
+    <button class="ghostbtn" data-act="bimport">Colar lista (JSON)</button>`;
+  }
+  else if(S.pScreen==='mappick'){
+    h=`<button class="back" data-act="mpcancel">‹ Cancelar</button><h2>Toque no mapa</h2>
+    <div class="note">Dê zoom e toque no ponto exato onde você quer embarcar.</div>`;
+  }
+  else if(S.pScreen==='pickup'){
+    tall=true;
+    h=`<button class="back" data-act="pickback">‹ Voltar</button><h2>Onde você embarca?</h2>
+    <div class="ai"><input id="pqIn" placeholder="Buscar endereço de embarque"><button data-act="psearch" aria-label="Buscar">⌕</button></div>
+    ${pMsg?`<p class="hint">${esc(pMsg)}</p>`:''}
+    ${presults.length?`<div class="list">${presults.map((r,i)=>`<button class="row" data-act="setPickR" data-i="${i}"><span><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span></button>`).join('')}</div>`:''}
+    <button class="ghostbtn" data-act="usegps">📍 Usar minha localização</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="mappick">🗺 Marcar no mapa</button>
+    ${saved.length?`<h4>Locais salvos</h4><div class="list">${saved.map((x,i)=>`<button class="row" data-act="setPickS" data-i="${i}"><span><b>${x.l==='Casa'?'🏠 Casa':x.l==='Trabalho'?'💼 Trabalho':'★ '+esc(x.name)}</b><small>${esc(x.name)}</small></span></button>`).join('')}</div>`:''}
+    <h4>Bairros</h4>
+    <div class="list">${bairros.map((b,i)=>`<button class="row" data-act="setPickB" data-i="${i}"><span><b>${esc(b.n)}</b></span></button>`).join('')}</div>`;
+  }
+  else if(S.pScreen==='mapdest'){
+    h=`<button class="back" data-act="mdcancel">‹ Cancelar</button><h2>Toque no mapa</h2>
+    <div class="note">Dê zoom e toque em cima da casa ou do lugar exato. Esse ponto vira o destino da corrida.</div>`;
+  }
+  else if(S.phase==='idle'&&S.pScreen==='home'){
+    const locais=bairros.filter(b=>b.n!==S.pickup.name);
+    h=`<p class="hi">Oi, ${esc(prof.p.name.split(' ')[0])}</p><h2>Pra onde a gente vai?</h2>
+    <div class="trip"><button class="rp" data-act="editpick"><i class="dot"></i><span><small>Embarque</small><b>${esc(S.pickup.name)}</b></span><u>alterar</u></button></div>
+    <div class="ai"><input id="qIn" placeholder="Buscar endereço ou cidade do Brasil"><button data-act="search" aria-label="Buscar">⌕</button></div>
+    ${searchMsg?`<p class="hint">${esc(searchMsg)}</p>`:''}
+    ${results.length?`<div class="list">${results.map((r,i)=>`<button class="row" data-act="pickR" data-i="${i}"><span><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span><em>R$ ${basePrice(r.d)}</em></button>`).join('')}</div>`:''}
+    <button class="ghostbtn" data-act="mapdest">📍 Marcar destino no mapa</button>
+    ${saved.length?`<h4>Locais salvos</h4><div class="list">${saved.map((x,i)=>`<div class="row"><button class="grow" data-act="pickS" data-i="${i}"><b>${x.l==='Casa'?'🏠 Casa':x.l==='Trabalho'?'💼 Trabalho':'★ '+esc(x.name)}</b><small>${esc(x.name)}</small></button><em>R$ ${basePrice(destOfSaved(x))}</em><button class="x" data-act="sdel" data-i="${i}" aria-label="Remover">×</button></div>`).join('')}</div>`:''}
+    <h4>Cidades vizinhas</h4>
+    <div class="list">${Object.keys(CITIES).map(k=>`<button class="row" data-act="pickC" data-k="${k}"><span><b>${CITIES[k].n}</b><small>Viagem intermunicipal · preço fixo</small></span><em>R$ ${CITIES[k].p}</em></button>`).join('')}</div>
+    <h4>Dentro de Jandaia do Sul</h4>
+    <div class="list">${locais.map(b=>{const d=bairroDest(b);return `<button class="row" data-act="pickB" data-n="${esc(b.n)}"><span><b>${esc(b.n)}</b><small>Corrida na cidade · ${kmOf(d).toFixed(1).replace('.',',')} km</small></span><em>R$ ${basePrice(d)}</em></button>`}).join('')||'<p class="hint">Cadastre os bairros para ver as corridas dentro da cidade.</p>'}</div>
+    <button class="ghostbtn" data-act="bedit">✎ Marcar bairros no mapa</button>`;
+  }else if(S.phase==='idle'){
+    const c=S.dest;
+    h=`<button class="back" data-act="back">‹ Voltar</button>
+    ${S.aiNote?`<div class="note">✦ ${esc(S.aiNote)}${S.sched?' No app real isso vira corrida agendada; aqui a gente chama agora.':''}</div>`:''}
+    <div class="trip">
+      <button class="rp" data-act="editpick"><i class="dot"></i><span><small>Embarque</small><b>${esc(S.pickup.name)}</b></span><u>alterar</u></button>
+      <button class="rp" data-act="back"><i class="dot sq"></i><span><small>Destino</small><b>${esc(c.name)}</b></span><u>alterar</u></button>
+    </div>
+    <div class="price"><span>Preço travado</span><strong>R$ ${price()}</strong><small>Não muda no caminho, nem com trânsito.</small></div>
+    ${c.inter?`<div class="share"><span><b>Dividir o carro</b><small>Até 3 pessoas, cada uma paga 35% menos</small></span><button class="sw ${S.shared?'on':''}" data-act="share" aria-label="Dividir"><i></i></button></div>`:''}
+    ${c.approx?'<div class="note">Esse endereço não tem o número exato no mapa. Ajuste o ponto pra o motorista chegar na porta certa.</div>':''}
+    <button class="ghostbtn" style="margin:0 0 8px" data-act="adjust">📍 Ajustar ponto no mapa</button>
+    <div class="chips">${['Pix','Débito','Crédito','Dinheiro'].map(p=>`<button class="chip ${S.pay===p?'on':''}" data-act="pay" data-v="${p}">${p}</button>`).join('')}</div>
+    <p class="hint">Você paga direto ao motorista, no fim da corrida. O app não cobra nada.</p>
+    <h4>Salvar este lugar</h4>
+    <div class="chips">${['Casa','Trabalho','Favorito'].map(l=>`<button class="chip" data-act="ssave" data-l="${l}">${l}</button>`).join('')}</div>
+    <button class="btn" data-act="call">Chamar motorista · R$ ${price()}</button>`;
+  }else if(S.phase==='requested'){
+    h=`<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Chamando motoristas…</h2>
+    <p class="hint" style="text-align:center">Procurando os carros mais perto de ${esc(S.pickup.name)}.</p>
+    <button class="ghostbtn" data-act="cancel">Cancelar</button>`;
+  }else if(S.phase==='arriving'){
+    h=`<div class="driver">${av(prof.d,56)}<div><b>${esc(prof.d.name)}</b><small>★ 4,9 · ${carLine()}</small></div></div>
+    <div class="etaRow"><span>Chegando em</span><strong class="eta">${arriveMin()} min</strong></div><div class="bar"><i></i></div>
+    <div class="code"><small>Seu código de segurança</small><b>${esc(S.code)}</b><small>Só diga ao motorista quando entrar no carro.</small></div>
+    <p class="hint">Preço travado R$ ${price()} · pagamento em ${esc(S.pay)}, direto ao motorista.</p>`;
+  }else if(S.phase==='waiting'){
+    h=`<div class="driver">${av(prof.d,56)}<div><b>${esc(prof.d.name)} chegou</b><small>${carLine()}</small></div></div>
+    <h2>Pode entrar no carro</h2><p class="hint">Confira a foto, a placa e o nome do motorista antes de embarcar.</p>
+    <div class="code"><small>Seu código de segurança</small><b>${esc(S.code)}</b><small>Diga ao motorista pra ele iniciar a corrida.</small></div>`;
+  }else if(S.phase==='riding'){
+    h=`<div class="driver">${av(prof.d,44)}<div><b>${esc(prof.d.name)}</b><small>${carLine()}</small></div></div>
+    <h2>A caminho de ${esc(S.dest.name)}</h2>
+    <div class="etaRow"><span>Chegada em</span><strong class="eta">${tripMin(S.dest)} min</strong></div><div class="bar"><i></i></div>
+    <p class="hint">Preço travado R$ ${price()} · ${esc(S.pay)} ao motorista.</p>`;
+  }else if(S.phase==='done'){
+    h=`<h2>Chegou bem!</h2><div class="price"><span>Pague a ${esc(prof.d.name.split(' ')[0])} em ${esc(S.pay)}</span><strong>R$ ${price()}</strong><small>O mesmo valor combinado antes da corrida.</small></div>
+    <p class="hint">Como foi a viagem?</p><div class="stars">${[1,2,3,4,5].map(n=>`<button class="${S.stars>=n?'on':''}" data-act="star" data-v="${n}">★</button>`).join('')}</div>
+    <button class="btn teal" data-act="finish">Concluir</button>`;
+  }
+  if(['arriving','waiting','riding'].includes(S.phase)&&!['profile','bairros','mapdest'].includes(S.pScreen)){
+    h=S.sos?sosSheet():h+'<button class="sosbtn" data-act="sos">🆘 Emergência</button>';
+  }
+  const sh=$('#sheetP');sh.classList.toggle('tall',tall);sh.innerHTML=h;
+}
+
+function renderD(){
+  let h='',tall=false;
+  const head=`<div class="dhead">${av(prof.d,46)}<div><b>${esc(prof.d.name)}</b><small>${esc(prof.d.car)} ${esc(prof.d.color.toLowerCase())} · ${S.online?'Online':'Offline'}</small></div><button class="moon" data-act="dark" aria-label="Tema escuro">${dark?'☀':'☾'}</button><button class="sw ${S.online?'on':''}" data-act="online" aria-label="Online"><i></i></button></div>
+  <div class="stats"><div><small>Hoje</small><b>R$ ${S.earn}</b></div><div><small>Corridas</small><b>${S.rides}</b></div><div><small>Nota</small><b>4,9</b></div></div>`;
+  if(S.dScreen==='profile'){h=profileSheet('d');tall=true}
+  else{
+    h=head;
+    if(!S.online){
+      h+=`<h2>Você está offline</h2><p class="hint">Ligue o botão acima para começar a receber pedidos.</p>`;
+    }else if(S.phase==='idle'||(S.phase==='requested'&&S.declined)){
+      h+=`<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Aguardando pedidos…</h2><p class="hint" style="text-align:center">Faça um pedido no app do passageiro ao lado.</p>`;
+    }else if(S.phase==='requested'){
+      h+=`<div class="req"><div class="who">${av(prof.p,40)}<span><b>${esc(prof.p.name)}</b> ★ 4,8</span></div><div class="big">R$ ${price()}</div>
+      <p><b>De:</b> ${esc(S.pickup.name)}</p><p><b>Para:</b> ${esc(S.dest.name)}</p><p><b>Pagamento:</b> ${esc(S.pay)}, direto com você</p>
+      ${S.shared?'<span class="tag">Carro dividido · até 3 passageiros</span>':''}</div>
+      <button class="btn" data-act="accept">Aceitar corrida</button><button class="ghostbtn" data-act="decline">Agora não</button>`;
+    }else if(S.phase==='arriving'){
+      h+=`<h2>Buscando ${esc(prof.p.name.split(' ')[0])}</h2><div class="etaRow"><span>Chegando em</span><strong class="eta">${arriveMin()} min</strong></div><div class="bar"><i></i></div><p class="hint">Siga a rota em coral no mapa.</p>`;
+    }else if(S.phase==='waiting'){
+      h+=`<div class="driver">${av(prof.p,48)}<div><b>${esc(prof.p.name)}</b><small>Passageiro · ★ 4,8</small></div></div><h2>Você chegou</h2><p class="hint">Confira a foto do passageiro e peça o código de 4 dígitos.</p>
+      <input class="codein" id="codeIn" maxlength="4" inputmode="numeric" placeholder="0000" autocomplete="off">
+      ${S.codeErr?`<p class="hint" style="color:#B4422F">${esc(S.codeErr)}</p>`:''}<button class="btn" data-act="start">Iniciar corrida</button>`;
+    }else if(S.phase==='riding'){
+      h+=`<h2>Corrida em andamento</h2><div class="etaRow"><span>Chegada em</span><strong class="eta">${tripMin(S.dest)} min</strong></div><div class="bar"><i></i></div><p class="hint">Valor travado: R$ ${price()} · ${esc(S.pay)}.</p>`;
+    }else if(S.phase==='done'){
+      h+=`<div class="price"><span>Receber de ${esc(prof.p.name.split(' ')[0])} em ${esc(S.pay)}</span><strong>R$ ${price()}</strong><small>Valor igual ao que o cliente viu antes.</small></div><button class="btn teal" data-act="finish">Recebi</button>`;
+    }
+  }
+  const sh=$('#sheetD');sh.classList.toggle('tall',tall);sh.innerHTML=h;
+}
+
+function renderBtns(){$('#pbP').innerHTML=av(prof.p,40);$('#pbD').innerHTML=av(prof.d,40)}
+function render(){$('#phoneD').classList.toggle('dark',dark);renderBtns();renderP();renderD();drawDyn()}
+
+function reset(full){
+  cancelAnimationFrame(raf);S.tok++;
+  Object.assign(S,{phase:'idle',pScreen:'home',dScreen:'main',dest:null,shared:false,sched:null,aiNote:null,aiErr:null,declined:false,stars:0,rideRoute:null,pickRoute:null,code:null,codeErr:'',sos:false,receipt:null});
+  if(full){Object.assign(S,{earn:0,rides:0,online:true,pay:prof.p.pay});history=[];ls.set('tc_hist',history)}
+  hideCar();
+  maps.forEach(mp=>mp.key='');
+  render();
+}
+
+/* ---------- assistente (simulado, só regras) ---------- */
+function parseAI(txt){
+  const t=norm(txt);
+  const parts=t.split(/\b(?:pra|para|ate)\b/);
+  const before=parts[0],after=parts.slice(1).join(' ');
+  let dest=null,pickup=null;
+  for(const k in CITIES)if(after.includes(norm(CITIES[k].n))||(!after&&t.includes(norm(CITIES[k].n))))dest=cityDest(k);
+  for(const b of bairros){
+    const nb=norm(b.n);
+    if(after.includes(nb)&&!dest)dest=bairroDest(b);
+    if(before.includes(nb))pickup=b;
+  }
+  let time=null;
+  const m=t.match(/\bas\s*(\d{1,2})(?::|h)?(\d{2})?\s*(da manha|da tarde|da noite)?/);
+  if(m){let hr=parseInt(m[1],10);if(m[3]&&m[3]!=='da manha'&&hr<12)hr+=12;if(hr<24)time=String(hr).padStart(2,'0')+':'+(m[2]||'00')}
+  return{dest,time,pickup};
+}
+
+function geoSearch(q,here){
+      const num=(q.match(/\b(\d{1,5})\b/)||[])[1];
+      const mk=(name,sub,lat,lng,approx)=>{
+        const km=hav(here,[lat,lng]);
+        return{name,sub:[sub,approx?'sem número exato':'',(km*1.3).toFixed(0)+' km'].filter(Boolean).join(' · '),d:{name,lat,lng,inter:km>15,approx:!!approx}};
+      };
+      const viaNominatim=()=>fetch('https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=8&accept-language=pt-BR&viewbox=-51.80,-23.50,-51.50,-23.70&q='+encodeURIComponent(q))
+        .then(r=>{if(!r.ok)throw new Error('Nominatim '+r.status);return r.json()})
+        .then(arr=>arr.map(o=>{
+          const a=o.address||{},road=a.road||a.pedestrian||'';
+          const city=a.city||a.town||a.village||a.municipality||'';
+          const title=road?road+(a.house_number?', '+a.house_number:''):o.display_name.split(', ')[0];
+          const sub=[a.suburb||a.neighbourhood||a.city_district,city].filter(Boolean).join(' · ');
+          return mk(title,sub,+o.lat,+o.lon,!!num&&!!road&&!a.house_number);
+        }));
+      const viaPhoton=()=>fetch('https://photon.komoot.io/api/?limit=5&bbox=-74,-34,-34,5.3&lat='+here[0]+'&lon='+here[1]+'&q='+encodeURIComponent(q))
+        .then(r=>{if(!r.ok)throw new Error('Photon '+r.status);return r.json()})
+        .then(j=>j.features.map(f=>{const o=f.properties;return mk(o.name||o.street||q,[o.city||o.county,o.state].filter(Boolean).join(', '),f.geometry.coordinates[1],f.geometry.coordinates[0])}));
+      return viaNominatim().catch(()=>viaPhoton());
+}
+
+function applyPickup(o){
+  S.pickup={name:o.name,lat:o.lat,lng:o.lng};
+  S.pScreen=S.pickBack||'home';presults=[];pMsg='';
+  if(S.dest&&S.pScreen==='confirm')loadRide();
+  render();
+}
+function setMapPick(ll){
+  applyPickup({name:'Ponto marcado no mapa',lat:ll[0],lng:ll[1]});
+  fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&accept-language=pt-BR&lat='+ll[0]+'&lon='+ll[1])
+    .then(r=>r.json()).then(o=>{
+      const a=o.address||{};
+      if(!S.pickup||S.pickup.lat!==ll[0]||!a.road)return;
+      S.pickup.name=a.road+(a.house_number?', '+a.house_number:'')+(a.suburb?' · '+a.suburb:'');render();
+    }).catch(()=>{});
+}
+
+/* ---------- ações ---------- */
+function act(a,d){
+  switch(a){
+    case'pickC':S.dest=cityDest(d.k);S.shared=false;S.aiNote=null;S.sched=null;S.pScreen='confirm';loadRide();break;
+    case'pickB':{const b=bairros.find(x=>x.n===d.n);if(!b)return;S.dest=bairroDest(b);S.shared=false;S.aiNote=null;S.sched=null;S.pScreen='confirm';loadRide();break}
+    case'pickR':{const r=results[parseInt(d.i,10)];if(!r)return;S.dest=r.d;S.shared=false;S.aiNote=null;S.sched=null;S.pScreen='confirm';loadRide();break}
+    case'search':{
+      const q=(($('#qIn')||{}).value||'').trim();
+      if(!q){searchMsg='Digite um endereço ou cidade.';results=[];break}
+      searchMsg='Buscando…';results=[];render();
+      geoSearch(q,[S.pickup.lat,S.pickup.lng]).then(arr=>{
+        results=arr;
+        searchMsg=arr.length?'':'Não achei esse lugar. Tente com a cidade, tipo "Rua Tal, Maringá".';
+        render();
+      }).catch(err=>{
+        searchMsg='Não consegui falar com os serviços de busca ('+(err&&err.message?err.message:'sem resposta')+'). Abra o arquivo direto no Chrome, com internet.';
+        results=[];render();
+      });
+      return;
+    }
+    case'editpick':S.pickBack=(S.pScreen==='confirm'&&S.dest)?'confirm':'home';S.pScreen='pickup';presults=[];pMsg='';break;
+    case'pickback':S.pScreen=S.pickBack||'home';break;
+    case'mappick':S.pScreen='mappick';break;
+    case'mpcancel':S.pScreen='pickup';break;
+    case'setPickR':{const r=presults[parseInt(d.i,10)];if(!r)return;applyPickup(r.d);return}
+    case'setPickS':{const x=saved[parseInt(d.i,10)];if(!x)return;applyPickup(x);return}
+    case'setPickB':{const b=bairros[parseInt(d.i,10)];if(!b)return;applyPickup({name:b.n,lat:b.lat,lng:b.lng});return}
+    case'usegps':{
+      pMsg='Pegando sua localização…';render();
+      if(!navigator.geolocation){pMsg='Este navegador não oferece localização. Busque o endereço ou marque no mapa.';render();return}
+      navigator.geolocation.getCurrentPosition(
+        pos=>applyPickup({name:'Minha localização',lat:+pos.coords.latitude.toFixed(5),lng:+pos.coords.longitude.toFixed(5)}),
+        ()=>{pMsg='Não consegui pegar sua localização. Libere o acesso no navegador, ou busque o endereço.';render()},
+        {enableHighAccuracy:true,timeout:8000});
+      return;
+    }
+    case'psearch':{
+      const q=(($('#pqIn')||{}).value||'').trim();
+      if(!q){pMsg='Digite o endereço de embarque.';presults=[];break}
+      pMsg='Buscando…';presults=[];render();
+      geoSearch(q,[S.pickup.lat,S.pickup.lng]).then(arr=>{
+        presults=arr;pMsg=arr.length?'':'Não achei esse lugar. Tente com a cidade, tipo "Rua Tal, Jandaia do Sul".';render();
+      }).catch(err=>{pMsg='Não consegui falar com os serviços de busca ('+(err&&err.message?err.message:'sem resposta')+').';presults=[];render()});
+      return;
+    }
+    case'pickS':{const x=saved[parseInt(d.i,10)];if(!x)return;S.dest=destOfSaved(x);S.shared=false;S.aiNote=null;S.sched=null;S.pScreen='confirm';loadRide();break}
+    case'sdel':saved.splice(parseInt(d.i,10),1);ls.set('tc_saved',saved);break;
+    case'ssave':{
+      if(!S.dest)return;
+      const x={l:d.l,name:S.dest.name,lat:S.dest.lat,lng:S.dest.lng};
+      if(d.l==='Favorito'){if(!saved.some(y=>y.l==='Favorito'&&y.lat===x.lat&&y.lng===x.lng))saved.push(x)}
+      else{saved=saved.filter(y=>y.l!==d.l);saved.unshift(x)}
+      ls.set('tc_saved',saved);S.aiNote='Salvo em '+d.l+'.';break;
+    }
+    case'mapdest':case'adjust':S.pScreen='mapdest';break;
+    case'mdcancel':S.pScreen=S.dest?'confirm':'home';break;
+    case'dark':dark=!dark;ls.set('tc_dark',dark);break;
+    case'sos':S.sos=true;break;
+    case'sosoff':S.sos=false;break;
+    case'rec':S.receipt={who:d.who,i:parseInt(d.i,10)};break;
+    case'recback':S.receipt=null;break;
+    case'back':results=[];searchMsg='';S.pScreen='home';S.dest=null;S.aiNote=null;S.sched=null;S.rideRoute=null;S.tok++;break;
+    case'pay':S.pay=d.v;break;
+    case'ppay':prof.p.pay=d.v;S.pay=d.v;saveProf('p');break;
+    case'share':S.shared=!S.shared;break;
+    case'call':S.phase='requested';S.declined=false;S.code=String(Math.floor(1000+Math.random()*9000));S.codeErr='';S.sos=false;break;
+    case'cancel':return reset(false);
+    case'online':S.online=!S.online;break;
+    case'decline':S.declined=true;render();setTimeout(()=>{if(S.phase==='requested'){S.declined=false;render()}},4000);return;
+    case'accept':{
+      S.phase='arriving';S.pickRoute=null;render();
+      const tok=S.tok;
+      route(driverStart(),pickLL()).then(r=>{
+        if(tok!==S.tok)return;
+        S.pickRoute=r;drawDyn();
+        animate(r,7000,arriveMin(),()=>{S.phase='waiting';render()});
+      });
+      return;
+    }
+    case'start':{
+      const v=(($('#codeIn')||{}).value||'').trim();
+      if(v!==S.code){S.codeErr=v?'Código incorreto. Peça de novo ao passageiro.':'Digite o código de 4 dígitos do passageiro.';break}
+      S.codeErr='';
+      S.phase='riding';render();
+      const r=S.rideRoute||[pickLL(),[S.dest.lat,S.dest.lng]];
+      animate(r,9000,tripMin(S.dest),()=>{S.phase='done';render()});
+      return;
+    }
+    case'star':S.stars=parseInt(d.v,10);break;
+    case'finish':
+      if(S.phase==='done'){
+        S.earn+=price();S.rides++;
+        history.unshift({id:String(Date.now()).slice(-6),t:Date.now(),from:S.pickup.name,to:S.dest.name,km:Math.round(kmOf(S.dest)),price:price(),pay:S.pay,shared:S.shared,driver:prof.d.name,car:prof.d.car+' '+prof.d.color,plate:prof.d.plate,pass:prof.p.name});
+        history=history.slice(0,30);ls.set('tc_hist',history);
+      }
+      return reset(false);
+    case'prof':
+      S.receipt=null;
+      if(d.who==='p'){if(S.pScreen==='profile'){S.pScreen=S.prevP}else{S.prevP=S.pScreen;S.pScreen='profile'}}
+      else S.dScreen=S.dScreen==='profile'?'main':'profile';
+      break;
+    case'pback':S.receipt=null;if(d.who==='p')S.pScreen=S.prevP||'home';else S.dScreen='main';break;
+    case'bedit':S.pScreen='bairros';break;
+    case'bplace':placing=d.n;break;
+    case'bback':placing=null;S.pScreen='home';break;
+    case'bdel':bairros.splice(parseInt(d.i,10),1);saveBairros();break;
+    case'bexport':prompt('Copie esta lista (Ctrl+C):',JSON.stringify(bairros));return;
+    case'bimport':{
+      const v=prompt('Cole aqui a lista de bairros em JSON:');
+      if(!v)return;
+      try{
+        const arr=JSON.parse(v);
+        if(!Array.isArray(arr)||!arr.every(b=>b&&b.n&&isFinite(b.lat)&&isFinite(b.lng)))throw 0;
+        bairros=arr.map(b=>({n:String(b.n),lat:+b.lat,lng:+b.lng}));saveBairros();
+      }catch(e){alert('Não consegui ler essa lista. O formato é [{"n":"Centro","lat":-23.6,"lng":-51.64}]')}
+      break;
+    }
+    case'ai':{
+      const v=($('#aiIn')||{}).value||'';
+      if(!v.trim()){S.aiErr='Escreva algo, tipo: me busca no Centro às 7h pra Maringá';break}
+      const r=parseAI(v);
+      if(!r.dest){S.aiErr='Não entendi o destino. Cite uma cidade ou um bairro cadastrado, depois de "pra".';break}
+      if(r.pickup)S.pickup=toPick(r.pickup);
+      S.dest=r.dest;S.sched=r.time;S.shared=false;S.aiErr=null;S.pScreen='confirm';
+      S.aiNote=`Entendi: ${r.dest.name}${r.time?', às '+r.time:''}, saindo de ${S.pickup.name}.`;
+      loadRide();
+      break;
+    }
+  }
+  render();
+}
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(t)act(t.dataset.act,t.dataset)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target){if(e.target.id==='aiIn')act('ai',{});if(e.target.id==='qIn')act('search',{});if(e.target.id==='pqIn')act('psearch',{});if(e.target.id==='codeIn')act('start',{})}});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.f){prof[t.dataset.who][t.dataset.f]=t.value;saveProf(t.dataset.who);renderBtns()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='pickSel'){const b=bairros[parseInt(t.value,10)];if(b){S.pickup=toPick(b);render()}return}
+  if(t.type==='file'&&t.files&&t.files[0]){
+    const who=t.dataset.who,f=t.files[0],url=URL.createObjectURL(f),img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas');c.width=c.height=200;
+      const s=Math.min(img.width,img.height),sx=(img.width-s)/2,sy=(img.height-s)/2;
+      c.getContext('2d').drawImage(img,sx,sy,s,s,0,0,200,200);
+      prof[who].photo=c.toDataURL('image/jpeg',.8);saveProf(who);URL.revokeObjectURL(url);render();
+    };
+    img.src=url;
+  }
+});
+$('#reset').addEventListener('click',()=>reset(true));
+render();
+</script>
+</body>
+</html>

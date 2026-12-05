@@ -9,7 +9,8 @@ site/
   motorista/         app do motorista (cadastro, documentos, cláusulas, corridas)
   shared/            código usado pelos dois (preço, CPF, mapa, busca de endereço)
   termos/            termos e cláusulas em HTML (gerados de docs/)
-  prototipo/         protótipo de demonstração (sem banco)
+  admin/             painel do administrador (aprovar motoristas, corridas, tarifas)
+  senha/             “esqueci minha senha”
 supabase/schema.sql  banco de dados, segurança (RLS) e funções
 docs/                cláusulas do motorista, termos do passageiro, privacidade (editáveis)
 tests/               testes (preço, CPF e telas)
@@ -92,7 +93,7 @@ Quando o site estiver estável, ele vira app com **Capacitor** (empacota o mesmo
 
 ## O que ainda não está feito
 
-Painel de administração (hoje é pelo painel do Supabase), locais salvos (Casa/Trabalho), tema escuro, assistente de IA, push, GPS em segundo plano, e o motorista trocar de veículo. Estão no protótipo (`site/prototipo/`) ou na lista de próximos passos.
+locais salvos (Casa/Trabalho), tema escuro, assistente de IA, push, GPS em segundo plano, e o motorista trocar de veículo. Estão no protótipo (`extras/prototipo/`) ou na lista de próximos passos.
 
 ## Testes
 

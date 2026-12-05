@@ -100,6 +100,7 @@ function formLogin() {
     <label class="field"><span>Senha</span><input id="senha" type="password" autocomplete="current-password"></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Entrar</button>
+    <a class="ghostbtn" href="../senha/">Esqueci minha senha</a>
   </form>`;
 }
 function formCadastro() {

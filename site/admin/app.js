@@ -17,6 +17,7 @@ function telaLogin(msg = '') {
     <label class="field"><span>E-mail ou CPF</span><input id="id" autocomplete="username" required></label>
     <label class="field"><span>Senha</span><input id="pw" type="password" autocomplete="current-password" required></label>
     <button class="btn teal" type="submit">Entrar</button>
+    <a class="ghostbtn" href="../senha/">Esqueci minha senha</a>
   </form></div>`;
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
@@ -146,8 +147,10 @@ ouvir(app, async (act, ds, el, ev) => {
 async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return telaLogin();
-  const { data: perfil } = await sb.from('profiles').select('role').eq('id', session.user.id).single();
-  if (!perfil || perfil.role !== 'admin') { await sb.auth.signOut(); return telaLogin('Esta conta não é de administrador.'); }
+  const { data: perfil, error } = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+  if (error) { await sb.auth.signOut(); return telaLogin('Erro ao ler a conta: ' + error.message); }
+  if (!perfil) { await sb.auth.signOut(); return telaLogin('Esta conta não tem perfil no sistema. Entre com a conta criada pelo site.'); }
+  if (perfil.role !== 'admin') { await sb.auth.signOut(); return telaLogin(`Esta conta (${session.user.email}) está como "${perfil.role}", não como administrador. Rode o comando de virar admin com este e-mail.`); }
   await carregar();
   desenhar();
 }
