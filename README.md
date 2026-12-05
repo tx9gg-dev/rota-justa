@@ -30,8 +30,11 @@ Passageiro e motorista ficam em **pastas separadas**, cada um com a sua tela e o
 **Virar administrador** (rode no SQL Editor, trocando o e-mail):
 
 ```sql
+-- O banco trava mudança de papel feita fora de um admin, então desligue a trava só por um instante:
+alter table public.profiles disable trigger trg_protege_profile;
 update public.profiles set role = 'admin'
-where id = (select id from auth.users where email = 'seu@email.com');
+where id = (select id from auth.users where lower(email) = lower('seu@email.com'));
+alter table public.profiles enable trigger trg_protege_profile;
 ```
 
 **Aprovar um motorista** (depois de conferir os documentos em Storage > documentos):

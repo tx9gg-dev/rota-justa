@@ -256,7 +256,7 @@ create policy mot_select on public.motoristas for select to authenticated
 drop policy if exists mot_insert on public.motoristas;
 create policy mot_insert on public.motoristas for insert to authenticated
   with check (id = auth.uid() and status = 'pendente'
-    and exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'motorista'));
+    and exists (select 1 from profiles p where p.id = auth.uid() and p.role in ('motorista', 'admin')));
 drop policy if exists mot_update on public.motoristas;
 create policy mot_update on public.motoristas for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
@@ -305,7 +305,7 @@ declare
   v_kmc numeric; v_extra numeric; v_id uuid; v_tem_tarifa boolean;
 begin
   select role into v_role from profiles where id = auth.uid();
-  if v_role is distinct from 'passageiro' then raise exception 'Somente passageiros podem chamar corridas'; end if;
+  if v_role is null or v_role not in ('passageiro', 'admin') then raise exception 'Somente passageiros podem chamar corridas'; end if;
   if exists (select 1 from corridas where passageiro_id = auth.uid() and status in ('buscando', 'aceita', 'chegou', 'em_andamento')) then
     raise exception 'Você já tem uma corrida em andamento';
   end if;
@@ -359,7 +359,7 @@ begin
     raise exception 'Você já tem uma corrida ativa';
   end if;
   update corridas set motorista_id = auth.uid(), status = 'aceita', aceita_em = now()
-   where id = p_id and status = 'buscando' and motorista_id is null;
+   where id = p_id and status = 'buscando' and motorista_id is null and passageiro_id <> auth.uid();
   return found;
 end $$;
 
@@ -429,7 +429,7 @@ end $$;
 create or replace function public.aceitar_clausulas_motorista(p_versao text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if not exists (select 1 from profiles where id = auth.uid() and role = 'motorista') then
+  if not exists (select 1 from profiles where id = auth.uid() and role in ('motorista', 'admin')) then
     raise exception 'Somente motoristas';
   end if;
   insert into aceites_termos (user_id, tipo, versao) values (auth.uid(), 'clausulas_motorista', p_versao);
@@ -476,7 +476,7 @@ create policy fotos_dono_troca on storage.objects for update to authenticated
   using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------- como virar admin (rode manualmente, trocando o e-mail) ----------
--- update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'seu@email.com');
+-- Veja o README (passo de virar administrador): é preciso desligar a trava trg_protege_profile antes.
 -- ---------- como aprovar um motorista (depois de conferir os documentos) ----------
 -- update public.motoristas set status = 'aprovado', aprovado_em = now() where placa = 'ABC1D23';
 -- Painel de administração: função para aprovar, reprovar, suspender motoristas.
@@ -496,3 +496,12 @@ begin
 end $$;
 revoke all on function public.admin_definir_status_motorista(uuid, text) from public, anon;
 grant execute on function public.admin_definir_status_motorista(uuid, text) to authenticated;
+
+-- ---------- permissões de acesso à API (necessário em projetos novos do Supabase) ----------
+-- O RLS acima é quem decide o que cada pessoa vê. Aqui só liberamos a "porta" das tabelas.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on all tables in schema public to authenticated;
+grant select on public.tarifas_cidades to anon;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+grant execute on function public.email_por_cpf(text) to anon;

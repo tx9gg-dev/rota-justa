@@ -622,7 +622,7 @@ async function iniciarSessao() {
     S.uid = session.user.id;
     const { data: perfil } = await sb.from('profiles').select('*').eq('id', S.uid).maybeSingle();
     if (!perfil) { await sb.auth.signOut(); return toast('Conta não encontrada.'); }
-    if (perfil.role !== 'passageiro') {
+    if (perfil.role !== 'passageiro' && perfil.role !== 'admin') {
       await sb.auth.signOut();
       S.aba = 'login'; S.tela = 'auth'; render();
       return toast('Esta conta é de motorista. Use o app do motorista.');
