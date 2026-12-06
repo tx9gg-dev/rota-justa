@@ -89,3 +89,60 @@ export async function rota(a, b) {
     return [a, b];
   }
 }
+
+
+const TIPOS = {
+  supermarket: 'Supermercado', convenience: 'Conveniência', bakery: 'Padaria', butcher: 'Açougue', greengrocer: 'Hortifrúti', mall: 'Shopping', marketplace: 'Feira',
+  pharmacy: 'Farmácia', chemist: 'Farmácia', hospital: 'Hospital', clinic: 'Clínica', doctors: 'Consultório', dentist: 'Dentista',
+  restaurant: 'Restaurante', cafe: 'Café', bar: 'Bar', pub: 'Bar', fast_food: 'Lanchonete', ice_cream: 'Sorveteria',
+  fuel: 'Posto', bank: 'Banco', atm: 'Caixa eletrônico', post_office: 'Correios', school: 'Escola', kindergarten: 'Creche', university: 'Universidade', college: 'Faculdade',
+  bus_station: 'Rodoviária', bus_stop: 'Ponto de ônibus', place_of_worship: 'Igreja', townhall: 'Prefeitura', police: 'Polícia', fire_station: 'Bombeiros',
+  park: 'Parque', garden: 'Praça', playground: 'Parquinho', stadium: 'Estádio', pitch: 'Quadra', sports_centre: 'Ginásio', cinema: 'Cinema', theatre: 'Teatro',
+  hairdresser: 'Salão', beauty: 'Beleza', clothes: 'Loja de roupas', hardware: 'Material de construção', car_repair: 'Oficina', car_wash: 'Lava-jato',
+  hotel: 'Hotel', guest_house: 'Pousada', cemetery: 'Cemitério', residential: '', suburb: 'Bairro', neighbourhood: 'Bairro', city: 'Cidade', town: 'Cidade', village: 'Vila',
+};
+const tipoDe = (v) => (v && TIPOS[v]) || '';
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function lugarNominatim(o) {
+  const a = o.address || {};
+  const via = a.road || a.pedestrian || '';
+  const num = a.house_number ? ', ' + a.house_number : '';
+  const cidade = a.city || a.town || a.village || a.municipality || '';
+  const ehVia = ['highway', 'place', 'boundary'].includes(o.class);
+  const nomeLugar = !ehVia && o.name ? o.name : '';
+  const nome = nomeLugar || (via ? via + num : (o.display_name || '').split(', ')[0]);
+  const sub = [nomeLugar && via ? via + num : '', a.suburb || a.neighbourhood || a.city_district, cidade].filter(Boolean).join(' · ');
+  return { nome, sub, tipo: nomeLugar ? tipoDe(o.type) : '', cidade, lat: +o.lat, lng: +o.lon, semNumero: !nomeLugar && !!via && !a.house_number };
+}
+function lugarPhoton(f) {
+  const o = f.properties || {};
+  const via = o.street || '';
+  const num = o.housenumber ? ', ' + o.housenumber : '';
+  const poi = o.name && !['highway', 'place', 'boundary'].includes(o.osm_key);
+  const nome = poi ? o.name : (via ? via + num : o.name || '');
+  const sub = [poi && via ? via + num : '', o.district || o.locality, o.city || o.county].filter(Boolean).join(' · ');
+  return { nome, sub, tipo: poi ? tipoDe(o.osm_value) : '', cidade: o.city || o.county || '', lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], semNumero: !poi && !!via && !o.housenumber };
+}
+
+/** Busca de endereços E lugares (mercado, farmácia, praça...). Junta duas fontes, tira repetidos e ordena por distância. */
+export async function buscarLugares(q, { perto = CENTER } = {}) {
+  const d = 0.3;
+  const vb = `${perto[1] - d},${perto[0] + d},${perto[1] + d},${perto[0] - d}`;
+  const [n, p] = await Promise.allSettled([
+    getJson(`${NOM}/search?format=json&addressdetails=1&countrycodes=br&limit=8&accept-language=pt-BR&viewbox=${vb}&q=${encodeURIComponent(q)}`),
+    getJson(`${PHOTON}?limit=8&lat=${perto[0]}&lon=${perto[1]}&q=${encodeURIComponent(q)}`),
+  ]);
+  if (n.status === 'rejected' && p.status === 'rejected') throw new Error('sem busca');
+  const todos = [
+    ...(p.status === 'fulfilled' ? (p.value.features || []).map(lugarPhoton) : []),
+    ...(n.status === 'fulfilled' ? n.value.map(lugarNominatim) : []),
+  ].filter((r) => r.nome && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+  const vistos = [];
+  const unicos = todos.filter((r) => {
+    const ja = vistos.some((v) => hav([v.lat, v.lng], [r.lat, r.lng]) < 0.06 && (norm(v.nome) === norm(r.nome) || norm(v.nome).includes(norm(r.nome)) || norm(r.nome).includes(norm(v.nome))));
+    if (!ja) vistos.push(r);
+    return !ja;
+  });
+  return unicos.sort((a, b) => hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng])).slice(0, 8);
+}

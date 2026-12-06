@@ -25,6 +25,7 @@ const T = {
   dados_privados: [{ id: 'm1', cpf: '52998224725', telefone: '43999998888', email: 'joao@x.com' }, { id: 'm2', cpf: '11144477735', telefone: '43988887777', email: 'pedro@x.com' }],
   motoristas_docs: [{ id: 'm1', cnh_numero: '123', cnh_validade: '2020-01-01', cnh_ear: false, seguro_app_validade: '2027-01-01', doc_cnh: 'm1/cnh.jpg', doc_crlv: 'm1/crlv.jpg' }],
   corridas: [{ id: 'c1', passageiro_id: 'p1', motorista_id: 'm2', status: 'finalizada', preco: 103, criado_em: '2026-12-04T12:00:00Z' }],
+  config_app: [{ id: 1, nome: 'Rota Justa', tema: 'turquesa', cor1: null, cor2: null, whatsapp: null, aviso: null }],
   tarifas_cidades: [{ cidade: 'Maringá', base: 95, raio_km: 8, km_extra: 2.2, ativa: true }],
 };
 export function createClient() {
@@ -36,7 +37,7 @@ export function createClient() {
       let d = T[t] || []; if (q.single) d = t === 'profiles' ? { role } : d[0];
       return Promise.resolve({ data: d, error: null }).then(res, rej); } }; return b; };
   return { auth: { getSession: async () => ({ data: { session: { user: { id: 'a1' } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }) },
-    from: builder, rpc: async (n, a) => { window.__calls.push({ rpc: n, a }); return { data: true, error: null }; },
+    from: builder, rpc: async (n, a) => { window.__calls.push({ rpc: n, a }); return { data: n === 'admin_metricas_cidades' ? [{ cidade: 'Maringá', corridas: 3, finalizadas: 2, canceladas: 1, faturamento: 206, ticket: 103, km_medio: 20 }] : true, error: null }; },
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' }, error: null }) }) } };
 }`;
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -46,7 +47,7 @@ const base = `http://localhost:${srv.address().port}`;
 const b = await chromium.launch();
 async function abrir(role) {
   const ctx = await b.newContext({ viewport: { width: 420, height: 900 } }); const p = await ctx.newPage();
-  const erros = []; p.on('pageerror', (e) => erros.push(e.message)); p.on('dialog', (d) => d.accept());
+  const erros = []; p.on('pageerror', (e) => erros.push(e.message)); p.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('novasenha1') : d.accept()));
   await p.addInitScript((r) => localStorage.setItem('role', r), role);
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
   await p.goto(base + '/admin/'); await p.waitForTimeout(400); return { p, erros };
@@ -59,10 +60,21 @@ assert.match(t, /João Motorista/); assert.match(t, /\(vencida\)/); assert.match
 await p.screenshot({ path: join(aqui, '..', '.tmp-smoke', 'admin1.png'), fullPage: true });
 await p.click('[data-act=st][data-st=aprovado]'); await p.waitForTimeout(200);
 const calls = await p.evaluate(() => window.__calls);
-assert.deepEqual(calls.find((c) => c.rpc), { rpc: 'admin_definir_status_motorista', a: { p_id: 'm1', p_status: 'aprovado' } });
+assert.deepEqual(calls.find((c) => c.rpc === 'admin_definir_status_motorista'), { rpc: 'admin_definir_status_motorista', a: { p_id: 'm1', p_status: 'aprovado' } });
 // 2. abas
 await p.click('[data-f=aprovado]'); assert.match(await p.textContent('#app'), /Pedro Aprovado/);
 await p.click('[data-t=corridas]'); assert.match(await p.textContent('#app'), /Ana Passageira/);
+assert.match(await p.textContent('#app'), /Resumo por cidade/); assert.match(await p.textContent('#app'), /Maringá/);
+await p.click('[data-t=usuarios]'); assert.match(await p.textContent('#app'), /Ana Passageira/);
+await p.fill('#busca', 'ana'); assert.doesNotMatch(await p.textContent('#app'), /João Motorista/);
+await p.click('[data-act=senha]'); await p.waitForTimeout(150);
+assert.deepEqual((await p.evaluate(() => window.__calls)).find((c) => c.rpc === 'admin_redefinir_senha').a, { p_id: 'p1', p_senha: 'novasenha1' });
+await p.click('[data-t=config]'); await p.click('[data-act=tema][data-t=roxo]');
+assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue('--teal')), '#5B21B6');
+await p.fill('#cfg-nome', 'Meu App'); await p.fill('#cfg-whats', '(43) 99999-8888'); await p.click('[data-act=salvar-config]'); await p.waitForTimeout(150);
+const cfgUpd = (await p.evaluate(() => window.__calls)).find((c) => c.t === 'config_app').u;
+assert.equal(cfgUpd.tema, 'roxo'); assert.equal(cfgUpd.nome, 'Meu App'); assert.equal(cfgUpd.whatsapp, '43999998888');
+await p.screenshot({ path: join(aqui, '..', '.tmp-smoke', 'admin-config.png'), fullPage: true });
 await p.click('[data-t=tarifas]'); await p.fill('[data-k=base]', '100'); await p.click('[data-act=salvar-tarifa]'); await p.waitForTimeout(100);
 assert.equal((await p.evaluate(() => window.__calls)).find((c) => c.t === 'tarifas_cidades').u.base, 100);
 assert.deepEqual(erros, []);

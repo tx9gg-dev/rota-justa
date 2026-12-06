@@ -1,5 +1,6 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, VERSAO_TERMOS } from '../shared/config.js';
+import { carregarConfig } from '../shared/tema.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
@@ -96,7 +97,7 @@ const TELAS = {
 
 function formLogin() {
   return `<form id="fLogin" novalidate>
-    <label class="field"><span>CPF ou e-mail</span><input id="ident" autocomplete="username" autocapitalize="none"></label>
+    <label class="field"><span>CPF</span><input id="ident" autocomplete="username" autocapitalize="none"></label>
     <label class="field"><span>Senha</span><input id="senha" type="password" autocomplete="current-password"></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Entrar</button>
@@ -108,8 +109,7 @@ function formCadastro() {
     <label class="field"><span>Nome completo</span><input id="nome" autocomplete="name"></label>
     <label class="field"><span>CPF</span><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
     <label class="field"><span>Celular</span><input id="tel" inputmode="tel" placeholder="(43) 9 0000-0000" autocomplete="tel"></label>
-    <label class="field"><span>E-mail</span><input id="email" type="email" autocomplete="email"></label>
-    <label class="field"><span>Senha (mínimo 8 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
+    <label class="field"><span>Senha (mínimo 6 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../termos/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. As cláusulas do motorista vêm no próximo passo.</span></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Criar minha conta</button>
@@ -350,9 +350,18 @@ function pararTudo() {
 
 /* ---- corrida ---- */
 async function aceitar(id) {
+  const c = S.pedidos.find((x) => x.id === id);
+  if (c && c.passageiro_id === S.uid) return toast('Esta corrida foi pedida pela sua própria conta. Peça com outra conta para testar.', 6000);
   const { data, error } = await sb.rpc('aceitar_corrida', { p_id: id });
   if (error) return toast(msgErro(error));
-  if (!data) { toast('Essa corrida já foi aceita por outro motorista.'); return carregarPedidos(); }
+  if (!data) {
+    // Outro motorista foi mais rápido: tira o pedido da tela na hora.
+    S.dispensados.add(id);
+    S.pedidos = S.pedidos.filter((x) => x.id !== id);
+    toast('Outro motorista aceitou primeiro. Continue online para o próximo pedido.', 5000);
+    if (S.tela === 'painel') render();
+    return carregarPedidos();
+  }
   await carregarCorridaAtiva();
 }
 
@@ -525,6 +534,7 @@ function setErro(msg) {
   const el = $('#erro');
   if (el) { el.textContent = msg; el.hidden = !msg; }
 }
+const msgCad = (e) => (/CPF|senha|nome/i.test(e.message || '') && !/function|schema|permission/i.test(e.message || '')) ? e.message : msgAuth(e);
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
 async function fazerLogin() {
@@ -546,20 +556,18 @@ async function fazerLogin() {
 
 async function fazerCadastro() {
   const nome = $('#nome').value.trim(), cpf = $('#cpf').value, tel = digits($('#tel').value);
-  const email = $('#email').value.trim(), senha = $('#senha').value;
+  const senha = $('#senha').value;
   if (nome.split(/\s+/).length < 2 || nome.length < 5) return setErro('Informe seu nome completo.');
   if (!isValidCpf(cpf)) return setErro('CPF inválido. Confira os números.');
   if (tel.length < 10) return setErro('Informe o celular com DDD.');
-  if (!emailOk(email)) return setErro('E-mail inválido.');
-  if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
+  if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.');
   if (!$('#aceite').checked) return setErro('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.');
   const b = $('#bEnviar'); b.disabled = true; setErro('');
-  const { data, error } = await sb.auth.signUp({
-    email, password: senha,
-    options: { data: { nome, cpf: digits(cpf), telefone: tel, role: 'motorista', termos_versao: VERSAO_TERMOS } },
-  });
-  if (error) { setErro(msgAuth(error)); b.disabled = false; return; }
-  if (!data.session) ir('confirme');
+  const r = await sb.rpc('cadastrar_conta', { p_cpf: digits(cpf), p_senha: senha, p_nome: nome, p_telefone: tel, p_role: 'motorista', p_termos: VERSAO_TERMOS });
+  if (r.error) { setErro(msgCad(r.error)); b.disabled = false; return; }
+  // conta criada: entra direto (o "e-mail" interno é o CPF)
+  const { error } = await sb.auth.signInWithPassword({ email: digits(cpf) + '@cpf.rotajusta.app', password: senha });
+  if (error) { setErro(msgAuth(error, 'login')); b.disabled = false; }
 }
 
 /* ---- início ---- */
@@ -597,6 +605,7 @@ async function iniciarSessao(forcar = false) {
   }
 }
 
+if (sb) carregarConfig(sb);
 ouvir(sheet, acao);
 ouvir(pbtn, acao);
 sheet.addEventListener('submit', (e) => {

@@ -2,10 +2,11 @@ import { sb, configured } from '../shared/supabase.js';
 import { CENTER, CIDADE_BASE, VERSAO_TERMOS } from '../shared/config.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
-import { TARIFAS_PADRAO, calcularPreco } from '../shared/pricing.js';
+import { TARIFAS_PADRAO, calcularPreco, hav } from '../shared/pricing.js';
 import { iniciarAudio, aviso } from '../shared/som.js';
-import { buscarEndereco, buscarNaCidade, reverso, rota } from '../shared/geo.js';
-import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro } from '../shared/map.js';
+import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
+import { carregarConfig, configLocal } from '../shared/tema.js';
+import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado } from '../shared/map.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
@@ -14,7 +15,7 @@ const ORIGEM_PADRAO = { nome: 'Centro de ' + CIDADE_BASE, lat: CENTER[0], lng: C
 
 const S = {
   tela: 'boot', aba: 'login', uid: null, perfil: null, privado: null, tarifas: TARIFAS_PADRAO,
-  origem: { ...ORIGEM_PADRAO }, voltarOrigem: 'home',
+  origem: { ...ORIGEM_PADRAO }, voltarOrigem: 'home', aba2: 'destino', bDest: { msg: '', itens: [] }, cfg: configLocal(),
   cidade: null, destino: null, orc: null, dividida: false, pay: 'pix',
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
@@ -53,23 +54,20 @@ const TELAS = {
       <button class="btn teal" data-act="aba" data-v="login">Ir para o login</button>`,
   },
 
-  home: {
-    html: () => `<p class="hi">Oi, ${esc(primeiroNome())}</p><h2>Pra onde a gente vai?</h2>
-      <div class="shortcut">${rpOrigem()}</div>
-      <h4>Atalho fácil: escolha a cidade</h4>
-      <div class="list">
-        <button class="row" data-act="cidade" data-c="${esc(CIDADE_BASE)}"><span><b>Dentro de ${esc(CIDADE_BASE)}</b><small>Preço pela distância</small></span><em>›</em></button>
-        ${Object.values(S.tarifas).sort((a, b) => a.base - b.base).map((t) => `<button class="row" data-act="cidade" data-c="${esc(t.cidade)}"><span><b>${esc(t.cidade)}</b><small>Escolha a rua na cidade</small></span><em>a partir de ${brl(t.base)}</em></button>`).join('')}
-      </div>
-      <h4>Outro lugar do Brasil</h4>
-      <div class="ai"><input id="qOutro" placeholder="Buscar endereço ou cidade" autocomplete="off"><button data-act="buscar-outro" aria-label="Buscar">⌕</button></div>
-      ${blocoBusca(S.bOutro, 'pick-outro')}`,
+  home: { html: () => htmlHome() },
+
+  precos: {
+    html: () => `<button class="back" data-act="voltar-home">‹ Voltar</button><h2>Preços por cidade</h2>
+      <p class="hint">O preço é fechado antes de você chamar. A tarifa cobre até o raio indicado, a partir do centro da cidade. Depois disso soma-se o valor por km extra.</p>
+      <table class="tabela"><tr><th>Cidade</th><th>Tarifa</th><th>Até</th><th>Km extra</th></tr>
+      ${Object.values(S.tarifas).sort((a, b) => a.base - b.base).map((t) => `<tr><td><b>${esc(t.cidade)}</b></td><td>${brl(t.base)}</td><td>${km1(t.raio_km)} km</td><td>${brl(t.km_extra)}</td></tr>`).join('')}</table>
+      <div class="note" style="background:var(--mint);color:var(--ink)">Dentro de ${esc(CIDADE_BASE)} e em destinos sem tarifa própria, o preço é pela distância (a partir de ${brl(8)}).</div>`,
   },
 
   embarque: {
     html: () => `<button class="back" data-act="voltar-origem">‹ Voltar</button><h2>Onde você embarca?</h2>
       <div class="ai"><input id="qOrigem" placeholder="Buscar endereço de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
-      ${blocoBusca(S.bOrigem, 'pick-origem')}
+      ${listaLugares(S.bOrigem, 'pick-origem')}
       <button class="ghostbtn" data-act="gps">📍 Usar minha localização</button>
       <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Marcar no mapa</button>
       <button class="ghostbtn" style="margin-top:0" data-act="origem-padrao">Centro de ${esc(CIDADE_BASE)}</button>`,
@@ -107,6 +105,7 @@ const TELAS = {
       </div>
       ${S.destino.semNumero ? '<div class="note">Esse endereço não tem o número exato no mapa. Ajuste o ponto pra o motorista chegar na porta certa.</div>' : ''}
       <button class="ghostbtn" style="margin:0 0 8px" data-act="ajustar-ponto">📍 Ajustar ponto no mapa</button>
+      <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
       <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
       <div class="conta">${linhasConta(o)}</div>
       ${o.podeDividir ? `<div class="share"><span><b>Dividir o carro</b><small>Até 3 pessoas, cada uma paga 35% menos</small></span><button class="sw ${S.dividida ? 'on' : ''}" data-act="dividir" aria-label="Dividir"><i></i></button></div>` : ''}
@@ -123,6 +122,50 @@ const TELAS = {
 
 function rpOrigem() {
   return `<button class="rp" data-act="trocar-origem"><i class="dot"></i><span><small>Embarque</small><b>${esc(S.origem.nome)}</b></span><u>alterar</u></button>`;
+}
+
+const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Descobre se o lugar está numa cidade com tarifa própria (pelo nome da cidade ou por estar perto do centro dela). */
+function cidadeTarifa(r) {
+  const c = normN(r.cidade);
+  if (c) { const k = Object.keys(S.tarifas).find((n) => normN(n) === c); if (k) return k; }
+  let melhor = null, dist = Infinity;
+  for (const t of Object.values(S.tarifas)) { const d = hav([t.lat, t.lng], [r.lat, r.lng]); if (d < dist) { dist = d; melhor = t; } }
+  return melhor && dist <= melhor.raio_km + 4 ? melhor.cidade : null;
+}
+
+function htmlHome() {
+  const e = S.aba2 === 'embarque';
+  const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
+  return `<p class="hi">Oi, ${esc(primeiroNome())}</p>${aviso}
+    <div class="tabs"><button data-act="aba2" data-v="embarque" class="${e ? 'on' : ''}">📍 Embarque</button><button data-act="aba2" data-v="destino" class="${e ? '' : 'on'}">🏁 Para onde</button></div>
+    ${e ? abaEmbarque() : abaDestino()}`;
+}
+function abaEmbarque() {
+  return `<div class="cur"><i class="dot"></i><span><small>Embarque atual</small><b>${esc(S.origem.nome)}</b></span></div>
+    <div class="ai"><input id="qOrigem" placeholder="Rua ou lugar de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
+    ${listaLugares(S.bOrigem, 'pick-origem')}
+    <button class="ghostbtn" data-act="gps">📍 Usar minha localização exata</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Escolher no mapa</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="origem-padrao">Centro de ${esc(CIDADE_BASE)}</button>
+    <button class="btn teal" data-act="aba2" data-v="destino">Continuar: para onde?</button>`;
+}
+function abaDestino() {
+  return `<div class="cur"><i class="dot"></i><span><small>Saindo de</small><b>${esc(S.origem.nome)}</b></span><button class="linkbtn" style="margin:0" data-act="aba2" data-v="embarque">alterar</button></div>
+    <div class="ai"><input id="qDest" placeholder="Para onde? Rua, mercado, farmácia, praça…" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
+    ${listaLugares(S.bDest, 'pick-dest', true)}
+    <button class="ghostbtn" data-act="marcar-destino">🗺 Escolher no mapa</button>
+    <button class="linkbtn" data-act="precos">Ver preços por cidade</button>`;
+}
+/** Lista de resultados com número (o mesmo número aparece no pino do mapa). */
+function listaLugares(b, act, comPreco = false) {
+  const msg = b.msg ? `<p class="hint">${esc(b.msg)}</p>` : '';
+  if (!b.itens.length) return msg;
+  return `${msg}<div class="list">${b.itens.map((r, i) => {
+    const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: tarifaDe(cidadeTarifa(r)) }).preco)}</em>` : '';
+    const sub = [r.tipo ? `<span class="tipo">${esc(r.tipo)}</span>` : '', esc(r.sub), r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · ');
+    return `<button class="row lugar" data-act="${act}" data-i="${i}"><span class="num">${i + 1}</span><span><b>${esc(r.nome)}</b><small>${sub}</small></span>${preco}</button>`;
+  }).join('')}</div>`;
 }
 
 function blocoBusca(b, act, comPreco = false) {
@@ -152,7 +195,7 @@ function linhasConta(o) {
 
 function formLogin() {
   return `<form id="fLogin" novalidate>
-    <label class="field"><span>CPF ou e-mail</span><input id="ident" autocomplete="username" autocapitalize="none" inputmode="text"></label>
+    <label class="field"><span>CPF</span><input id="ident" autocomplete="username" autocapitalize="none" inputmode="text"></label>
     <label class="field"><span>Senha</span><input id="senha" type="password" autocomplete="current-password"></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Entrar</button>
@@ -164,8 +207,7 @@ function formCadastro() {
     <label class="field"><span>Nome completo</span><input id="nome" autocomplete="name"></label>
     <label class="field"><span>CPF</span><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
     <label class="field"><span>Celular</span><input id="tel" inputmode="tel" placeholder="(43) 9 0000-0000" autocomplete="tel"></label>
-    <label class="field"><span>E-mail</span><input id="email" type="email" autocomplete="email"></label>
-    <label class="field"><span>Senha (mínimo 8 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
+    <label class="field"><span>Senha (mínimo 6 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../termos/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Criar minha conta</button>
@@ -276,7 +318,13 @@ function desenhar() {
     removerCarro(mp);
     const o = [S.origem.lat, S.origem.lng];
     ponto(mp, o);
-    enquadrar(mp, [o], { chave: `h|${o}` });
+    const busca = t === 'home' ? (S.aba2 === 'embarque' ? S.bOrigem : S.bDest) : t === 'embarque' ? S.bOrigem : null;
+    const act = t === 'embarque' || S.aba2 === 'embarque' ? 'pick-origem' : 'pick-dest';
+    if (busca && busca.itens.length) {
+      const pts = busca.itens.map((r) => [r.lat, r.lng]);
+      busca.itens.forEach((r, i) => numerado(mp, [r.lat, r.lng], i + 1, { aoTocar: (n) => acao(act, { i: String(n - 1) }) }));
+      enquadrar(mp, [o, ...pts], { chave: `res|${act}|${busca.itens.map((r) => r.lat + ',' + r.lng).join(';')}|${o}`, baixo: 380 });
+    } else enquadrar(mp, [o], { chave: `h|${o}` });
   }
 }
 
@@ -296,7 +344,8 @@ async function aoClicarMapa(ll) {
     const n = await reverso(ll[0], ll[1]);
     if (n && S.origem.lat === ll[0]) { S.origem.nome = n; render(); }
   } else if (S.tela === 'mapa-destino') {
-    const d = { nome: 'Ponto marcado no mapa', lat: ll[0], lng: ll[1], cidade: S.cidade.cidade };
+    const d = { nome: 'Ponto marcado no mapa', lat: ll[0], lng: ll[1] };
+    d.cidade = cidadeTarifa(d);
     escolherDestino(d);
     const n = await reverso(ll[0], ll[1]);
     if (n && S.destino && S.destino.lat === ll[0]) { S.destino.nome = n; render(); }
@@ -352,7 +401,7 @@ async function acao(a, d) {
     case 'voltar-origem': ir(S.voltarOrigem); break;
     case 'embarque-voltar': ir('embarque'); break;
     case 'marcar-origem': ir('mapa-origem'); break;
-    case 'buscar-origem': buscar('#qOrigem', S.bOrigem, (q) => buscarEndereco(q)); break;
+    case 'buscar-origem': buscar('#qOrigem', S.bOrigem, (q) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng] })); break;
     case 'pick-origem': { const r = S.bOrigem.itens[+d.i]; if (r) definirOrigem(r.nome, r.lat, r.lng); break; }
     case 'origem-padrao': definirOrigem(ORIGEM_PADRAO.nome, ORIGEM_PADRAO.lat, ORIGEM_PADRAO.lng); break;
     case 'gps': pegarGps(); break;
@@ -366,14 +415,18 @@ async function acao(a, d) {
       break;
     }
     case 'voltar-home': ir('home'); break;
-    case 'cidade-voltar': ir('cidade'); break;
+    case 'cidade-voltar': ir('home'); break;
+    case 'aba2': S.aba2 = d.v; ir('home'); break;
+    case 'precos': ir('precos'); break;
+    case 'buscar-dest': buscar('#qDest', S.bDest, (q) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng] })); break;
+    case 'pick-dest': { const r = S.bDest.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: cidadeTarifa(r), semNumero: r.semNumero }); break; }
     case 'centro-cidade': { const t = tarifaDe(S.cidade.cidade); escolherDestino({ nome: 'Centro de ' + t.cidade, lat: t.lat, lng: t.lng, cidade: t.cidade }); break; }
     case 'buscar-rua': buscar('#qRua', S.bRua, (q) => buscarNaCidade(q, S.cidade)); break;
     case 'pick-rua': { const r = S.bRua.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: S.cidade.cidade, semNumero: r.semNumero }); break; }
     case 'marcar-destino': ir('mapa-destino'); break;
     case 'buscar-outro': buscar('#qOutro', S.bOutro, (q) => buscarEndereco(q)); break;
     case 'pick-outro': { const r = S.bOutro.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: null, semNumero: r.semNumero }); break; }
-    case 'voltar-destino': S.rotaPts = null; ir(S.destino && S.destino.cidade && S.cidade && S.cidade.cidade === S.destino.cidade ? 'cidade' : 'home'); break;
+    case 'voltar-destino': S.rotaPts = null; S.aba2 = 'destino'; ir('home'); break;
     case 'ajustar-ponto': S.cidade = S.cidade || { cidade: S.destino.cidade || CIDADE_BASE, lat: S.destino.lat, lng: S.destino.lng }; ir('mapa-destino'); break;
 
     // confirmação
@@ -397,6 +450,8 @@ async function acao(a, d) {
 
 function definirOrigem(nome, lat, lng) {
   S.origem = { nome, lat, lng };
+  if (S.voltarOrigem === 'home') S.aba2 = 'destino';
+  S.bOrigem = { msg: '', itens: [] };
   ir(S.voltarOrigem);
   if (S.voltarOrigem === 'confirmar' && S.destino) { orcar(); render(); carregarRota([lat, lng], [S.destino.lat, S.destino.lng]); }
 }
@@ -563,6 +618,7 @@ function setErro(msg) {
   const el = $('#erro');
   if (el) { el.textContent = msg; el.hidden = !msg; }
 }
+const msgCad = (e) => (/CPF|senha|nome/i.test(e.message || '') && !/function|schema|permission/i.test(e.message || '')) ? e.message : msgAuth(e);
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
 async function fazerLogin() {
@@ -587,24 +643,18 @@ async function fazerLogin() {
 
 async function fazerCadastro() {
   const nome = $('#nome').value.trim(), cpf = $('#cpf').value, tel = digits($('#tel').value);
-  const email = $('#email').value.trim(), senha = $('#senha').value;
+  const senha = $('#senha').value;
   if (nome.split(/\s+/).length < 2 || nome.length < 5) return setErro('Informe seu nome completo.');
   if (!isValidCpf(cpf)) return setErro('CPF inválido. Confira os números.');
   if (tel.length < 10) return setErro('Informe o celular com DDD.');
-  if (!emailOk(email)) return setErro('E-mail inválido.');
-  if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
+  if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.');
   if (!$('#aceite').checked) return setErro('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.');
   const b = $('#bEnviar'); b.disabled = true; setErro('');
-  const { data, error } = await sb.auth.signUp({
-    email, password: senha,
-    options: { data: { nome, cpf: digits(cpf), telefone: tel, role: 'passageiro', termos_versao: VERSAO_TERMOS } },
-  });
-  if (error) {
-    setErro(msgAuth(error));
-    b.disabled = false;
-    return;
-  }
-  if (!data.session) ir('confirme');
+  const r = await sb.rpc('cadastrar_conta', { p_cpf: digits(cpf), p_senha: senha, p_nome: nome, p_telefone: tel, p_role: 'passageiro', p_termos: VERSAO_TERMOS });
+  if (r.error) { setErro(msgCad(r.error)); b.disabled = false; return; }
+  // conta criada: entra direto (o "e-mail" interno é o CPF)
+  const { error } = await sb.auth.signInWithPassword({ email: digits(cpf) + '@cpf.rotajusta.app', password: senha });
+  if (error) { setErro(msgAuth(error, 'login')); b.disabled = false; }
 }
 
 /* ------------------------------------------------------------------ início */
@@ -650,6 +700,7 @@ async function iniciarSessao() {
   }
 }
 
+if (sb) carregarConfig(sb).then((c) => { S.cfg = c || {}; if (S.tela === 'home') render(); });
 ouvir(sheet, acao);
 ouvir(pbtn, acao);
 sheet.addEventListener('submit', (e) => {
@@ -666,7 +717,7 @@ sheet.addEventListener('change', (e) => {
 });
 sheet.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const m = { qOutro: 'buscar-outro', qRua: 'buscar-rua', qOrigem: 'buscar-origem' }[e.target.id];
+  const m = { qOutro: 'buscar-outro', qRua: 'buscar-rua', qOrigem: 'buscar-origem', qDest: 'buscar-dest' }[e.target.id];
   if (m) { e.preventDefault(); acao(m, {}); }
 });
 

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17A0A0"/><stop offset="1" stop-color="#063F43"/></linearGradient>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9272"/><stop offset="1" stop-color="#FF5240"/></linearGradient>
+<clipPath id="c"><rect width="512" height="512" rx="118"/></clipPath>
+<filter id="s" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#021F21" flood-opacity=".35"/></filter>
+</defs>
+<rect width="512" height="512" rx="118" fill="url(#g)"/>
+<g clip-path="url(#c)"><circle cx="420" cy="92" r="150" fill="#fff" opacity=".07"/></g>
+<path d="M112 432 C 112 376 236 392 262 338 C 282 296 330 322 366 322" fill="none" stroke="#fff" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112 432 C 112 376 236 392 262 338 C 282 296 330 322 366 322" fill="none" stroke="#0B6A6E" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 30"/>
+<g filter="url(#s)"><path d="M372 56c-56 0-98 42-98 98 0 76 98 166 98 166s98-90 98-166c0-56-42-98-98-98z" fill="url(#p)" stroke="#fff" stroke-width="12" stroke-linejoin="round"/></g>
+<circle cx="372" cy="154" r="38" fill="#fff"/>
+<path d="M354 154l13 13 25-27" fill="none" stroke="#FF5240" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

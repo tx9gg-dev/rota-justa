@@ -2,27 +2,43 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rota Justa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rota Justa · Corrida com preço justo</title>
+<meta name="description" content="Peça sua corrida com preço fechado antes de sair, direto com o motorista. Sem surpresa no valor.">
 <meta name="theme-color" content="#0B5F63">
-<link rel="icon" href="shared/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shared/style.css">
-<style>
-body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
-.box{max-width:420px;width:100%;text-align:center}
-.box h1{color:var(--teal);font-size:34px;letter-spacing:-.8px;margin:12px 0 4px}
-.box p{color:var(--muted);margin-bottom:22px}
-.box .btn{margin-top:10px}
-.box small{display:block;margin-top:22px;color:var(--muted)}
-</style>
+<link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rota Justa">
+<meta property="og:title" content="Rota Justa · Corrida com preço justo">
+<meta property="og:description" content="Peça sua corrida com preço fechado antes de sair, direto com o motorista. Sem surpresa no valor.">
+<meta property="og:url" content="https://rota-justa.pages.dev/">
+<meta property="og:image" content="https://rota-justa.pages.dev/icons/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rota Justa · Corrida com preço justo">
+<meta name="twitter:description" content="Peça sua corrida com preço fechado antes de sair, direto com o motorista. Sem surpresa no valor.">
+<meta name="twitter:image" content="https://rota-justa.pages.dev/icons/og-image.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rota Justa">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/shared/style.css">
 </head>
 <body>
-<div class="box">
-  <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#0B5F63"/><path d="M15 50 C 15 38, 30 42, 32 32 S 40 26, 46 28" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="15" cy="50" r="4" fill="#DFF1EC"/><path d="M46 8c-6 0-10 4.4-10 10 0 7.5 10 17 10 17s10-9.5 10-17c0-5.6-4-10-10-10z" fill="#FF6B57"/><circle cx="46" cy="18" r="3.5" fill="#fff"/></svg>
-  <h1>Rota Justa</h1>
-  <p>Corrida com preço justo, direto com o motorista.</p>
-  <a class="btn" href="passageiro/">Quero uma corrida</a>
-  <a class="btn teal" href="motorista/">Sou motorista</a>
+<div class="shell">
+  <div id="map"></div>
+  <div class="top">
+    <div class="brandchip">Rota Justa</div>
+    <button class="pbtn" id="pbtn" data-act="perfil" aria-label="Meu perfil" hidden></button>
+  </div>
+  <div class="sheet full" id="sheet"></div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="/passageiro/app.js"></script>
 </body>
 </html>

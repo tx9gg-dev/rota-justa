@@ -36,6 +36,7 @@ async function pagina(flags = {}) {
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
   await p.route('**/cdnjs.cloudflare.com/**', (r) => r.abort());
   await p.route('**/router.project-osrm.org/**', (r) => r.abort());
+  await p.route('**/photon.komoot.io/**', (r) => r.abort());
   await p.route('https://nominatim.openstreetmap.org/search**', (r) => r.fulfill({
     contentType: 'application/json',
     body: JSON.stringify([
@@ -47,47 +48,73 @@ async function pagina(flags = {}) {
 }
 const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
 
-// 1. passageiro sem sessão: tela de login e validação do cadastro
+// 1. passageiro sem sessão: login por CPF e cadastro sem e-mail
 {
   const { p, erros } = await pagina({ mockSessao: 'nao' });
-  await p.goto(base + '/passageiro/');
+  await p.goto(base + '/');
   await p.waitForSelector('#fLogin');
+  assert.equal(await p.locator('#fLogin input').first().evaluate((e) => e.previousElementSibling.textContent), 'CPF');
   await p.click('[data-v=cadastro]');
+  assert.equal(await p.locator('#email').count(), 0, 'cadastro não pede e-mail');
   await p.fill('#nome', 'Tiago Silva'); await p.fill('#cpf', '11111111111');
-  await p.fill('#tel', '43999998888'); await p.fill('#email', 'a@b.co'); await p.fill('#senha', '12345678');
+  await p.fill('#tel', '43999998888'); await p.fill('#senha', '123456');
   await p.check('#aceite'); await p.click('#bEnviar');
   assert.match(await texto(p, '#erro'), /CPF inválido/);
   await p.fill('#cpf', '52998224725');
   assert.equal(await p.inputValue('#cpf'), '529.982.247-25');
   await p.click('#bEnviar');
-  await p.waitForSelector('text=Quase lá');
+  await p.waitForFunction(() => (window.__rpc || []).some((r) => r.nome === 'cadastrar_conta'));
+  const rpc = await p.evaluate(() => window.__rpc.find((r) => r.nome === 'cadastrar_conta').args);
+  assert.equal(rpc.p_cpf, '52998224725'); assert.equal(rpc.p_role, 'passageiro'); assert.equal(rpc.p_senha, '123456');
   assert.deepEqual(erros, []);
-  console.log('ok 1: login/cadastro e validação de CPF');
+  console.log('ok 1: login por CPF, cadastro sem e-mail e validação de CPF');
 }
 
-// 2. passageiro logado: cidade -> rua -> preço por distância -> chamar
+// 2. passageiro logado: duas abas, busca com resultados numerados, preço por cidade, chamar
 {
   const { p, erros } = await pagina();
-  await p.goto(base + '/passageiro/');
-  await p.waitForSelector('[data-act=cidade]');
-  await p.click('[data-act=cidade][data-c="Maringá"]');
-  assert.match(await texto(p, '#sheet'), /Tarifa de Maringá: R\$ ?95/);
-  await p.fill('#qRua', 'rua'); await p.press('#qRua', 'Enter');
-  await p.waitForSelector('[data-act=pick-rua]');
-  const linhas = await p.$$eval('[data-act=pick-rua]', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ')));
-  assert.match(linhas[0], /R\$ ?95/);
-  const longe = Number(linhas[1].match(/R\$ ?(\d+)/)[1]);
+  await p.goto(base + '/');
+  await p.waitForSelector('[data-act=aba2]');
+  const home = await texto(p, '#sheet');
+  assert.doesNotMatch(home, /Atalho fácil|escolha a cidade/, 'sem lista de cidades na tela inicial');
+  assert.match(home, /Embarque/); assert.match(home, /Para onde/);
+  // aba Embarque: GPS exato e escolher no mapa
+  await p.click('[data-act=aba2][data-v=embarque]');
+  assert.ok(await p.locator('[data-act=gps]').count()); assert.ok(await p.locator('[data-act=marcar-origem]').count());
+  await p.click('[data-act=aba2][data-v=destino]');
+  // tabela de preços por cidade
+  await p.click('[data-act=precos]');
+  assert.match(await texto(p, '#sheet'), /Maringá/); assert.match(await texto(p, '#sheet'), /Cambira/);
+  await p.click('[data-act=voltar-home]');
+  await p.fill('#qDest', 'rua'); await p.press('#qDest', 'Enter');
+  await p.waitForSelector('[data-act=pick-dest]');
+  assert.equal(await p.locator('.row .num').count(), 2, 'resultados numerados');
+  const linhas = await p.$$eval('[data-act=pick-dest]', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ')));
+  const iPerto = linhas.findIndex((l) => /Rua Perto/.test(l)), iLonge = linhas.findIndex((l) => /Rua Longe/.test(l));
+  assert.match(linhas[iPerto], /R\$ ?95/);
+  const longe = Number(linhas[iLonge].match(/R\$ ?(\d+)/)[1]);
   assert.ok(longe > 95, 'rua longe deve custar mais que ' + 95 + ', veio ' + longe);
-  await p.click('[data-act=pick-rua][data-i="1"]');
+  await p.click(`[data-act=pick-dest][data-i="${iLonge}"]`);
   const conf = await texto(p, '#sheet');
   assert.match(conf, /km além do raio/);
+  assert.ok(await p.locator('a[href*="google.com/maps/dir"]').count(), 'link para o Google Maps');
   await p.click('#bChamar');
   await p.waitForSelector('text=Chamando motoristas');
   const rpc = await p.evaluate(() => window.__rpc.find((r) => r.nome === 'criar_corrida').args);
   assert.equal(rpc.p_cidade_destino, 'Maringá');
   assert.equal(rpc.p_pagamento, 'pix');
   assert.deepEqual(erros, []);
-  console.log('ok 2: cidade -> rua -> preço por distância -> chamar (rua longe R$', longe + ')');
+  console.log('ok 2: abas, busca numerada, preços por cidade, rota no Google Maps e chamar (rua longe R$', longe + ')');
+}
+
+// 2b. página pública: só passageiro, sem link do motorista, com logo/compartilhamento
+{
+  const html = readFileSync(join(tmp, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /href="[^"]*motorista/i, 'sem link para o motorista');
+  assert.match(html, /og:image" content="https:\/\/[^"]+og-image\.png/);
+  assert.match(html, /rel="apple-touch-icon"/); assert.match(html, /rel="manifest"/);
+  for (const f of ['icons/og-image.png', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'manifest.webmanifest', 'motorista/manifest.webmanifest']) readFileSync(join(tmp, f));
+  console.log('ok 2b: raiz só passageiro, logo, ícones e imagem de compartilhamento');
 }
 
 // 3. motorista sem cadastro completo: onboarding com validações
@@ -122,7 +149,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
 // 5. conta trocada: motorista tentando entrar no app do passageiro
 {
   const { p } = await pagina({ mockRole: 'motorista', mockMot: 'aprovado' });
-  await p.goto(base + '/passageiro/');
+  await p.goto(base + '/');
   await p.waitForSelector('#fLogin');
   console.log('ok 5: conta de motorista não entra no app do passageiro');
 }

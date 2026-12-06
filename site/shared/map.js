@@ -8,7 +8,7 @@ export function criarMapa(el, onClick) {
     return null;
   }
   const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
-  L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(m);
+  L.tileLayer(TILE_URL, { maxZoom: 19, subdomains: 'abcd', detectRetina: false }).addTo(m);
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution(TILE_ATTR).addTo(m);
   const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '' };
   if (onClick) m.on('click', (e) => onClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));
@@ -65,4 +65,14 @@ export function removerCarro(mp) {
     mp.car.remove();
     mp.car = null;
   }
+}
+
+/** Marcador numerado (resultado de busca). `aoTocar` recebe o número. */
+export function numerado(mp, ll, n, { aoTocar, ativo = false } = {}) {
+  if (!mp) return;
+  const mk = L.marker(ll, {
+    icon: L.divIcon({ className: '', html: `<div class="numpin${ativo ? ' on' : ''}"><b>${n}</b></div>`, iconSize: [30, 38], iconAnchor: [15, 36] }),
+    keyboard: false, zIndexOffset: 500,
+  }).addTo(mp.g);
+  if (aoTocar) mk.on('click', () => aoTocar(n));
 }

@@ -1,5 +1,17 @@
 # Rota Justa
 
+## Atualização v2 (login por CPF, ajustes, nova tela do passageiro)
+
+Depois de enviar os arquivos novos ao GitHub, rode **uma vez** no Supabase (SQL Editor) o arquivo `supabase/v2.sql`.
+Ele cria: o cadastro sem e-mail (`cadastrar_conta`), a tabela de ajustes (`config_app`), a redefinição de senha pelo admin e as métricas por cidade.
+
+- **Endereços:** passageiro em `/` (a tela inicial). Motorista em `/motorista/` (sem link público, passe só para quem for dirigir). Admin em `/admin/`.
+- **Login:** CPF + senha, sem e-mail. Quem esquecer a senha fala com você; no admin, aba **Usuários**, toque em **Redefinir senha**.
+- **Ajustes:** no admin, aba **Ajustes**: tema de cores, cores próprias, nome do app, WhatsApp de suporte e aviso na tela do passageiro.
+- **Logo e compartilhamento:** arquivos em `site/icons/`. A imagem do WhatsApp usa o endereço `https://rota-justa.pages.dev`; se você trocar de domínio, troque esse endereço nas linhas `og:` e `twitter:` dos `index.html`.
+- **Mapa:** CARTO Voyager (nomes de ruas, mercados, praças). Gratuito para começar; com muito movimento, use um provedor com conta própria (MapTiler, Mapbox).
+
+
 Aplicativo de corridas para Jandaia do Sul (PR) e região. Começa como **site** (funciona no celular, iPhone e Android) e depois vira **app** nas lojas.
 
 ```

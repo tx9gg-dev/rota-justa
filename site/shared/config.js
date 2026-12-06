@@ -4,10 +4,12 @@
 export const SUPABASE_URL = 'https://lwowiatxtljqnnajhuux.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_W4qeZiztI-5DkwhPU9rPhw_GzbYjtrV';
 
-// Mapa. A Esri serve para desenvolvimento. Para o app publicado, troque por MapTiler/Mapbox
+// Mapa com nomes de ruas, mercados, praças e pontos de referência (CARTO Voyager + OpenStreetMap).
+// Gratuito para começar; com muito movimento, troque por MapTiler/Mapbox (conta própria, com chave).
+// (Antes: Esri.) Para o app publicado, troque por MapTiler/Mapbox
 // (conta própria, com chave) e confira os termos de uso do provedor.
-export const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
-export const TILE_ATTR = 'Tiles © Esri';
+export const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+export const TILE_ATTR = '© OpenStreetMap · © CARTO';
 
 export const CENTER = [-23.6000, -51.6458]; // Jandaia do Sul (aproximado)
 export const CIDADE_BASE = 'Jandaia do Sul';
