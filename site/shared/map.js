@@ -1,6 +1,32 @@
-import { TILE_URL, TILE_ATTR, CENTER } from './config.js';
+import { MAP_STYLE, TILE_URL, TILE_ATTR, CENTER } from './config.js';
 
 const L = window.L;
+
+const CDN = [
+  ['https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js', 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'],
+  ['https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js', 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js'],
+];
+const carregar = (url) => new Promise((ok, no) => {
+  const e = document.createElement('script'); e.src = url; e.onload = ok; e.onerror = no; document.head.appendChild(e);
+});
+let _vet;
+/** Carrega o mapa vetorial uma vez. Devolve false se algo falhar (aí fica o mapa de imagens). */
+function vetorial() {
+  if (_vet) return _vet;
+  _vet = (async () => {
+    try {
+      if (!document.getElementById('mlcss')) {
+        const c = document.createElement('link'); c.id = 'mlcss'; c.rel = 'stylesheet';
+        c.href = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(c);
+      }
+      if (!window.maplibregl) for (const u of CDN[0]) { try { await carregar(u); break; } catch (e) {} }
+      if (!window.maplibregl) return false;
+      if (!L.maplibreGL) for (const u of CDN[1]) { try { await carregar(u); break; } catch (e) {} }
+      return !!(L.maplibreGL && document.createElement('canvas').getContext('webgl'));
+    } catch (e) { return false; }
+  })();
+  return _vet;
+}
 
 export function criarMapa(el, onClick) {
   if (!L) {
@@ -8,7 +34,15 @@ export function criarMapa(el, onClick) {
     return null;
   }
   const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
-  L.tileLayer(TILE_URL, { maxZoom: 19, subdomains: 'abcd', detectRetina: false }).addTo(m);
+  // Mapa de imagens aparece na hora; o vetorial (estilo Google Maps) entra por cima quando carregar.
+  const base = L.tileLayer(TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
+  vetorial().then((ok) => {
+    if (!ok || !m._container || !m._container.isConnected) return;
+    const gl = L.maplibreGL({ style: MAP_STYLE, interactive: false }).addTo(m);
+    const g = gl.getMaplibreMap && gl.getMaplibreMap();
+    const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
+    if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
+  });
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution(TILE_ATTR).addTo(m);
   const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '' };
   if (onClick) m.on('click', (e) => onClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));

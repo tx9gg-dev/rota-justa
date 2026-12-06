@@ -98,7 +98,7 @@ Quando o site estiver estável, ele vira app com **Capacitor** (empacota o mesmo
 
 - [ ] **Advogado** revisa `docs/` (cláusulas do motorista, termos, privacidade) e preenche os trechos entre `[COLCHETES]`. Depois rode `python3 scripts/md2html.py` e faça commit.
 - [ ] Conferir com a **prefeitura de Jandaia do Sul** se há lei municipal sobre transporte por aplicativo e se a plataforma precisa de credenciamento. Abrir o **CNPJ**.
-- [ ] Trocar o servidor de **mapa** (`TILE_URL`) por MapTiler ou Mapbox com chave própria. O da Esri e o da OpenStreetMap servem só para testar.
+- [ ] Trocar o servidor de **mapa** (`MAP_STYLE` e `TILE_URL`) por MapTiler ou Mapbox com chave própria. O da Esri e o da OpenStreetMap servem só para testar (o CARTO gratuito parou de funcionar sem chave).
 - [ ] Trocar a **busca de endereço e rotas** (Nominatim, Photon, OSRM públicos) por um serviço pago, chamado por uma Edge Function do Supabase. Os públicos limitam o uso.
 - [ ] Colocar o **login por CPF** atrás de uma Edge Function com limite de tentativas (`email_por_cpf` hoje revela se um CPF tem conta).
 - [ ] Ligar a **confirmação de e-mail** e configurar um remetente de e-mail próprio no Supabase.

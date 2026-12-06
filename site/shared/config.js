@@ -4,12 +4,13 @@
 export const SUPABASE_URL = 'https://lwowiatxtljqnnajhuux.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_W4qeZiztI-5DkwhPU9rPhw_GzbYjtrV';
 
-// Mapa com nomes de ruas, mercados, praças e pontos de referência (CARTO Voyager + OpenStreetMap).
-// Gratuito para começar; com muito movimento, troque por MapTiler/Mapbox (conta própria, com chave).
-// (Antes: Esri.) Para o app publicado, troque por MapTiler/Mapbox
-// (conta própria, com chave) e confira os termos de uso do provedor.
-export const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-export const TILE_ATTR = '© OpenStreetMap · © CARTO';
+// Mapa estilo Google Maps (ruas, comércios, praças, pontos de referência), grátis e sem chave:
+// OpenFreeMap (vetorial) sobre dados do OpenStreetMap. O CARTO Voyager passou a exigir chave.
+// Se o vetorial não carregar, o app usa o mapa de imagens da OpenStreetMap (TILE_URL).
+export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const TILE_ATTR = 'OpenFreeMap © OpenMapTiles · Dados © OpenStreetMap';
+// Para o app publicado com muito movimento, avalie MapTiler/Mapbox (conta própria) e confira os termos.
 
 export const CENTER = [-23.6000, -51.6458]; // Jandaia do Sul (aproximado)
 export const CIDADE_BASE = 'Jandaia do Sul';

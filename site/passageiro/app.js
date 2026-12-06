@@ -142,8 +142,7 @@ function htmlHome() {
     ${e ? abaEmbarque() : abaDestino()}`;
 }
 function abaEmbarque() {
-  return `<div class="cur"><i class="dot"></i><span><small>Embarque atual</small><b>${esc(S.origem.nome)}</b></span></div>
-    <div class="ai"><input id="qOrigem" placeholder="Rua ou lugar de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
+  return `<div class="ai"><input id="qOrigem" placeholder="Rua ou lugar de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
     ${listaLugares(S.bOrigem, 'pick-origem')}
     <button class="ghostbtn" data-act="gps">📍 Usar minha localização exata</button>
     <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Escolher no mapa</button>
