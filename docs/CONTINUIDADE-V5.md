@@ -40,3 +40,9 @@ Estilos adicionados em `site/shared/style.css`; versão do app atualizada para `
 Teste `tests/favoritos.mjs` cobre fallback local, substituição de Casa, limite de oito favoritos adicionais e exclusão.
 
 **Atenção:** a sincronização em nuvem depende de a migração `supabase/v5.sql` ter sido executada no projeto Supabase correto e de a aplicação publicada conter este ZIP. O fallback local não sincroniza entre aparelhos.
+
+## Atualização v6.0
+
+A versão 6 acrescenta a integração de navegação do motorista à interface: cálculo de rota OSRM com steps, orientação visual e por voz, avanço de manobras conforme GPS, tentativa de recálculo ao sair da rota, controle de centralização e Wake Lock opcional. O rastreamento existente do motorista continua atualizando a tabela `motoristas` periodicamente enquanto online; o passageiro interpola o marcador com os pontos recebidos. Foram adicionadas preferências no perfil de passageiro e motorista e refinamento visual dos cartões e do painel de navegação. Não exige nova migração SQL.
+
+Limitações: serviço OSRM público sem SLA; GPS e Wake Lock dependem de permissões e suporte do navegador; rastreamento em segundo plano com PWA não é garantido; requer app nativo/Capacitor para operação confiável com tela bloqueada. Playwright não está instalado neste ambiente, então os testes E2E visuais não foram executados.

@@ -163,3 +163,13 @@ input[type=color]{height:44px;padding:3px;border-radius:12px;width:100%;border:1
 .fav-save>small{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}
 .fav-save>div{display:flex;gap:6px;flex-wrap:wrap}
 .fav-save button{padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--teal);font-weight:650;font-size:12px}
+
+/* Rota Justa v6 — interface de navegação e preferências */
+.nav-start{display:grid;gap:10px;padding:14px;margin:12px 0;background:linear-gradient(135deg,#0b5f63,#12494d);color:#fff;border-radius:18px;box-shadow:0 10px 26px #0b5f6326}
+.nav-start b,.nav-start small{display:block}.nav-start small{opacity:.82;font-size:12px;margin-top:4px}.nav-start .btn{margin:0;background:#fff;color:#0b5f63;box-shadow:none}
+.nav-guidance{margin:12px 0;padding:15px;background:#102f32;color:#fff;border:1px solid #ffffff20;border-radius:20px;box-shadow:0 12px 28px #102f3230}
+.nav-kicker{font-size:10px;font-weight:800;letter-spacing:1.3px;color:#9bd8d0}.nav-turn{display:block;font-size:21px;line-height:1.2;margin:8px 0 4px}.nav-road{font-size:13px;color:#d1e3df}.nav-meta{display:flex;gap:10px;margin-top:12px}.nav-meta span{background:#ffffff16;padding:7px 10px;border-radius:10px;font-size:12px;font-weight:700}.nav-actions{display:flex;gap:8px;margin-top:8px}.nav-actions .ghostbtn{flex:1;color:#fff;border:1px solid #ffffff30;margin:0}
+.pref-list{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:8px 0 14px}.pref-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;background:var(--sheet);font-size:13px}.pref-row+.pref-row{border-top:1px solid var(--line)}.pref-row input{accent-color:var(--teal);width:19px;height:19px;flex:none}
+/* Refinamento de identidade: painel de mapa limpo, hierarquia e superfícies */
+:root{--rj-radius:20px}.sheet{border-radius:24px 24px 0 0;box-shadow:0 -12px 36px rgba(8,36,38,.13)}.brandchip{backdrop-filter:blur(16px);box-shadow:0 5px 18px #102f3220}.btn{letter-spacing:.1px}.btn:active,.ghostbtn:active,.row:active,.fav-use:active{transform:scale(.985)}.req{background:linear-gradient(145deg,#fffaf7,#fff);box-shadow:0 8px 24px #102f3210}.stats div{border:1px solid #0b5f6310}.fav-box{background:linear-gradient(145deg,#f5fbf9,#edf7f4)}
+@media(prefers-reduced-motion:reduce){.btn:active,.ghostbtn:active,.row:active,.fav-use:active{transform:none}}

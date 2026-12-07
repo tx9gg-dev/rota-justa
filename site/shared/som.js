@@ -1,3 +1,4 @@
+import { pref } from './prefs.js';
 // Sons gerados no próprio navegador (sem arquivo de áudio).
 // O navegador só libera som depois que a pessoa toca na tela uma vez; por isso
 // qualquer toque já "destrava" o áudio (veja o final deste arquivo).
@@ -49,7 +50,7 @@ function nota(freqs, t0, dur, vol = 0.25) {
   });
 }
 
-const vibrar = (padrao) => { try { if (navigator.vibrate) navigator.vibrate(padrao); } catch (e) { /* ignora */ } };
+const vibrar = (padrao) => { try { if (pref('vibrar') && navigator.vibrate) navigator.vibrate(padrao); } catch (e) { /* ignora */ } };
 
 // toque de telefone: dois toques de 0,4 s, a cada 3 s
 function ciclo() {
@@ -79,7 +80,7 @@ export const chamadaTocando = () => tocando;
 
 /** Aviso curto (duas notas subindo): "o motorista aceitou", "o motorista chegou". */
 export function aviso() {
-  if (emMudo() || !iniciarAudio() || ctx.state !== 'running') return;
+  if (!pref('som') || emMudo() || !iniciarAudio() || ctx.state !== 'running') return;
   const t = ctx.currentTime + 0.03;
   nota([880], t, 0.18, 0.2);
   nota([1175], t + 0.2, 0.28, 0.2);

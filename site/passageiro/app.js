@@ -8,6 +8,8 @@ import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '..
 import { carregarConfig, configLocal } from '../shared/tema.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado } from '../shared/map.js';
 import { carregar as carregarFavoritos, salvar as salvarFavorito, apagar as apagarFavorito, ICONE as ICONE_FAVORITO } from '../shared/favoritos.js';
+import { lerPrefs, salvarPref } from '../shared/prefs.js';
+import { manterTela } from '../shared/voz.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
@@ -21,7 +23,7 @@ const S = {
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
   estrelas: 0, sos: false, historico: [], recibo: null, tok: 0,
-  favoritos: [], favoritosLocal: false, favoritosErro: false,
+  favoritos: [], favoritosLocal: false, favoritosErro: false, prefs: lerPrefs(),
 };
 const mp = criarMapa($('#map'), aoClicarMapa);
 let canal = null, canalMot = null, poll = null, iniciando = false;
@@ -108,7 +110,7 @@ const TELAS = {
       ${S.destino.semNumero ? '<div class="note">Esse endereço não tem o número exato no mapa. Ajuste o ponto pra o motorista chegar na porta certa.</div>' : ''}
       <button class="ghostbtn" style="margin:0 0 8px" data-act="ajustar-ponto">📍 Ajustar ponto no mapa</button>
       <div class="fav-save"><small>Salvar este destino para usar depois</small><div><button data-act="salvar-fav" data-v="casa">🏠 Casa</button><button data-act="salvar-fav" data-v="trabalho">💼 Trabalho</button><button data-act="salvar-fav" data-v="outro">⭐ Favorito</button></div></div>
-      <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
+      <div class="note">A rota e o acompanhamento da corrida ficam no mapa do Rota Justa.</div>
       <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
       <div class="conta">${linhasConta(o)}</div>
       ${o.podeDividir ? `<div class="share"><span><b>Dividir o carro</b><small>Até 3 pessoas, cada uma paga 35% menos</small></span><button class="sw ${S.dividida ? 'on' : ''}" data-act="dividir" aria-label="Dividir"><i></i></button></div>` : ''}
@@ -343,6 +345,8 @@ function htmlPerfil() {
     <label class="field"><span>Nome</span><input id="pNome" value="${esc(p.nome)}"></label>
     <label class="field"><span>CPF</span><input value="${esc(maskCpf(v.cpf))}" disabled></label>
     <label class="field"><span>Celular</span><input id="pTel" inputmode="tel" value="${esc(formatTel(v.telefone))}"></label>
+    <h4>Preferências do aplicativo</h4>
+    <div class="pref-list">${[['som','Avisos sonoros'],['vibrar','Vibração em avisos (quando suportada)'],['manter_tela','Manter tela ligada durante a corrida']].map(([k,n])=>`<label class="pref-row"><span>${n}</span><input type="checkbox" data-pref="${k}" ${S.prefs[k]?'checked':''}></label>`).join('')}</div>
     <h4>Contato de emergência</h4>
     <label class="field"><span>Nome</span><input id="pEmNome" value="${esc(v.emergencia_nome)}"></label>
     <label class="field"><span>Celular</span><input id="pEmTel" inputmode="tel" value="${esc(formatTel(v.emergencia_telefone))}"></label>
@@ -436,6 +440,7 @@ function render() {
   const t = TELAS[S.tela] || TELAS.boot;
   sheet.className = 'sheet' + (t.full ? ' full' : '');
   sheet.innerHTML = t.html();
+  manterTela(S.tela === 'corrida' && !!S.prefs.manter_tela);
   desenhar();
 }
 function ir(tela) { S.tela = tela; render(); }
@@ -755,7 +760,7 @@ async function fazerCadastro() {
 /* ------------------------------------------------------------------ início */
 function resetar() {
   pararAssinaturas();
-  Object.assign(S, { uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], favoritos: [], favoritosLocal: false, favoritosErro: false, origem: { ...ORIGEM_PADRAO } });
+  Object.assign(S, { uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], favoritos: [], favoritosLocal: false, favoritosErro: false, prefs: lerPrefs(), origem: { ...ORIGEM_PADRAO } });
 }
 
 async function iniciarSessao() {
@@ -810,6 +815,7 @@ sheet.addEventListener('input', (e) => {
   if (['tel', 'pTel', 'pEmTel'].includes(e.target.id)) e.target.value = formatTel(e.target.value);
 });
 sheet.addEventListener('change', (e) => {
+  if (e.target.dataset && e.target.dataset.pref) { S.prefs = salvarPref(e.target.dataset.pref, e.target.checked); manterTela(S.tela === 'corrida' && !!S.prefs.manter_tela); toast('Preferência salva neste aparelho.'); }
   if (e.target.id === 'foto' && e.target.files[0]) trocarFoto(e.target.files[0]);
 });
 sheet.addEventListener('keydown', (e) => {
