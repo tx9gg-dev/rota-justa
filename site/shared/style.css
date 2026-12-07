@@ -144,32 +144,3 @@ input[type=color]{height:44px;padding:3px;border-radius:12px;width:100%;border:1
 .mapa-escuro{background:#1b2428!important}
 .mapa-escuro img.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .mapa-escuro .mapmode{background:#2a353b;color:#fff}
-
-/* Rota Justa v5 — animação, localização e componentes de navegação */
-.carico{width:30px;height:30px;will-change:transform}.carico svg{width:30px;height:30px;display:block;overflow:visible}.carico.vizinho{opacity:.95}.voce,.pulso{position:relative;width:22px;height:22px}.voce b,.pulso b{position:absolute;inset:3px;border-radius:50%;background:#2F7BFF;border:3px solid #fff;box-shadow:0 1px 6px #0006}.voce i,.pulso i{position:absolute;inset:0;border-radius:50%;background:#2F7BFF44;animation:rj-pulse 2s infinite}.pulso{width:40px;height:40px}.pulso b{inset:13px;background:var(--coral)}.pulso i{border:2px solid var(--coral);background:transparent}@keyframes rj-pulse{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.5);opacity:0}}@media(prefers-reduced-motion:reduce){.voce i,.pulso i{animation:none;opacity:.5}}
-
-/* Favoritos do passageiro */
-.fav-box{margin:12px 0;padding:12px;background:#F4FAF8;border:1px solid var(--line);border-radius:16px}
-.fav-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--teal)}
-.fav-head small,.fav-box>.hint{font-size:11px;color:var(--muted)}
-.fav-list{display:flex;flex-direction:column;margin-top:5px}
-.fav-item{display:flex;align-items:center;border-top:1px solid var(--line);gap:6px}
-.fav-use{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:10px 2px}
-.fav-use i{font-style:normal;width:34px;height:34px;display:grid;place-items:center;background:#fff;border-radius:11px;flex:none}
-.fav-use span{min-width:0}.fav-use b,.fav-use small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fav-use b{font-size:13px}.fav-use small{font-size:11px;color:var(--muted)}
-.fav-del{width:32px;height:32px;border-radius:10px;color:#B4422F;font-size:22px;flex:none}
-.fav-save{margin:4px 0 10px;padding:10px 12px;border-radius:14px;background:#F4FAF8;border:1px solid var(--line)}
-.fav-save>small{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}
-.fav-save>div{display:flex;gap:6px;flex-wrap:wrap}
-.fav-save button{padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--teal);font-weight:650;font-size:12px}
-
-/* Rota Justa v6 — interface de navegação e preferências */
-.nav-start{display:grid;gap:10px;padding:14px;margin:12px 0;background:linear-gradient(135deg,#0b5f63,#12494d);color:#fff;border-radius:18px;box-shadow:0 10px 26px #0b5f6326}
-.nav-start b,.nav-start small{display:block}.nav-start small{opacity:.82;font-size:12px;margin-top:4px}.nav-start .btn{margin:0;background:#fff;color:#0b5f63;box-shadow:none}
-.nav-guidance{margin:12px 0;padding:15px;background:#102f32;color:#fff;border:1px solid #ffffff20;border-radius:20px;box-shadow:0 12px 28px #102f3230}
-.nav-kicker{font-size:10px;font-weight:800;letter-spacing:1.3px;color:#9bd8d0}.nav-turn{display:block;font-size:21px;line-height:1.2;margin:8px 0 4px}.nav-road{font-size:13px;color:#d1e3df}.nav-meta{display:flex;gap:10px;margin-top:12px}.nav-meta span{background:#ffffff16;padding:7px 10px;border-radius:10px;font-size:12px;font-weight:700}.nav-actions{display:flex;gap:8px;margin-top:8px}.nav-actions .ghostbtn{flex:1;color:#fff;border:1px solid #ffffff30;margin:0}
-.pref-list{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:8px 0 14px}.pref-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;background:var(--sheet);font-size:13px}.pref-row+.pref-row{border-top:1px solid var(--line)}.pref-row input{accent-color:var(--teal);width:19px;height:19px;flex:none}
-/* Refinamento de identidade: painel de mapa limpo, hierarquia e superfícies */
-:root{--rj-radius:20px}.sheet{border-radius:24px 24px 0 0;box-shadow:0 -12px 36px rgba(8,36,38,.13)}.brandchip{backdrop-filter:blur(16px);box-shadow:0 5px 18px #102f3220}.btn{letter-spacing:.1px}.btn:active,.ghostbtn:active,.row:active,.fav-use:active{transform:scale(.985)}.req{background:linear-gradient(145deg,#fffaf7,#fff);box-shadow:0 8px 24px #102f3210}.stats div{border:1px solid #0b5f6310}.fav-box{background:linear-gradient(145deg,#f5fbf9,#edf7f4)}
-@media(prefers-reduced-motion:reduce){.btn:active,.ghostbtn:active,.row:active,.fav-use:active{transform:none}}

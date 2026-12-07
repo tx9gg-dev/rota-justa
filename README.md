@@ -30,12 +30,6 @@ tests/               testes (preço, CPF e telas)
 
 Passageiro e motorista ficam em **pastas separadas**, cada um com a sua tela e o seu código. O que é comum (preço, CPF, mapa) fica em `shared/`.
 
-## Atualização v5 (navegação e favoritos)
-
-A versão v5 adiciona módulos gratuitos de apoio à navegação GPS no próprio app, animação interpolada dos marcadores de veículos, preferências locais, voz pt-BR quando disponível e favoritos de endereços. Para ativar a sincronização dos favoritos entre dispositivos, execute `supabase/v5.sql` no SQL Editor **depois de v4.sql**. O fallback local funciona por usuário e aparelho quando a migração ainda não foi aplicada.
-
-Os módulos de navegação calculam distância, rumo, projeção sobre a rota e distância restante; a orientação curva-a-curva depende de uma geometria de rota fornecida pelo serviço de rotas e de integração com a tela do motorista. A voz usa a síntese nativa do navegador; o bloqueio de tela depende do suporte do dispositivo.
-
 ## 1. Banco de dados (Supabase)
 
 1. Crie uma conta em supabase.com e um projeto novo (região **South America (São Paulo)**).
@@ -119,13 +113,9 @@ Quando o site estiver estável, ele vira app com **Capacitor** (empacota o mesmo
 - [ ] Escolher e documentar o **modelo de receita** (cláusula 8 do motorista).
 - [ ] Teste real com 3 ou 4 dos seus motoristas, com celulares diferentes.
 
-## Próximas etapas ainda necessárias antes de produção
+## O que ainda não está feito
 
-- Trocar OSRM público por serviço contratado/Edge Function com limites e monitoramento.
-- Implementar rastreamento GPS nativo em segundo plano via Capacitor; a PWA não garante localização com o app suspenso/encerrado.
-- Configurar push notifications, teste real com aparelhos Android/iOS e teste E2E visual com Playwright.
-- Validar Supabase de produção, RLS, permissões de localização e fluxo de privacidade/consentimento.
-- Tema do mapa já tem modo claro/escuro; assistente de IA e troca de veículo pelo motorista permanecem fora do escopo desta versão.
+locais salvos (Casa/Trabalho), tema escuro, assistente de IA, push, GPS em segundo plano, e o motorista trocar de veículo. Estão no protótipo (`extras/prototipo/`) ou na lista de próximos passos.
 
 ## Testes
 
@@ -145,32 +135,3 @@ Leia `docs/SEGURANCA.md`: lá está o que já foi feito e o que você precisa li
 - CPF, telefone, CNH e documentos ficam em tabelas separadas, visíveis só ao dono e ao admin. O parceiro da corrida vê nome, foto, nota e o carro.
 - O **preço, o código de 4 dígitos e quem pode aceitar, iniciar ou finalizar** são decididos no servidor (funções SQL). O navegador não consegue burlar.
 - Ninguém muda o próprio papel, CPF, status de aprovação ou nota.
-
-
-### v5.1 — Favoritos conectados ao passageiro
-
-- A tela inicial do passageiro lista os endereços favoritos salvos.
-- Na confirmação da corrida, é possível salvar o destino como Casa, Trabalho ou outro favorito nomeado.
-- Favoritos podem ser selecionados como destino e excluídos.
-- Quando a tabela/RPC da migração ainda não estiver disponível, o módulo usa armazenamento local por usuário; após aplicar `supabase/v5.sql`, os favoritos passam a sincronizar pela conta.
-- Teste adicional: `node tests/favoritos.mjs`.
-
-## v6.0 — navegação integrada e experiência
-
-- **Motorista:** navegação dentro do aplicativo com rota de carro, instrução de próxima manobra, nome da via, distância da manobra, estimativa de tempo, centralização do mapa, orientação por voz pt-BR e tentativa de recálculo quando o GPS detecta afastamento da rota.
-- **GPS:** enquanto o motorista está online, o app acompanha a posição pelo `watchPosition` e publica coordenadas periodicamente para o passageiro acompanhar o veículo. O marcador do passageiro é interpolado e usa o rumo informado pelo GPS quando disponível.
-- **Passageiro e motorista:** preferências locais para avisos sonoros, voz, vibração, manter a tela ativa e anúncios automáticos de navegação, conforme o suporte do navegador.
-- **Visual:** hierarquia de mapa e cartões, painel de navegação escuro de alto contraste, superfícies mais limpas, estados e controles refinados. A identidade usa a paleta própria Rota Justa; não copia marca ou interface de terceiros.
-- **Favoritos:** permanece integrado no passageiro, com Casa, Trabalho e outros endereços.
-
-### Limites técnicos importantes da v6
-
-A navegação usa o serviço público OSRM para obter rotas e instruções, além de GPS do navegador. O serviço público não oferece SLA e pode limitar requisições; antes de abrir ao público, migre o cálculo de rotas para um provedor contratado e/ou Edge Function. A geolocalização e o Wake Lock exigem HTTPS, permissão e suporte do aparelho. Uma PWA em navegador não garante rastreamento GPS contínuo com tela bloqueada, navegador suspenso ou app encerrado; para isso será necessário empacotar com Capacitor e implementar geolocalização em segundo plano nativa, com consentimento explícito e política de privacidade. Voz depende das vozes instaladas no dispositivo.
-
-### Testes v6
-
-```bash
-node --experimental-default-type=module tests/nav-runtime.mjs
-```
-
-Os testes automatizados verificam o parser de rota, instruções e avanço de etapas com resposta simulada. Eles não substituem teste em rua com GPS real, nem confirmam disponibilidade do serviço OSRM ou sincronização com um projeto Supabase de produção.
