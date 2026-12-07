@@ -154,7 +154,8 @@ input[type=color]{height:44px;padding:3px;border-radius:12px;width:100%;border:1
 .eta{display:flex;align-items:center;gap:12px;background:var(--mint);border-radius:16px;padding:12px 14px;margin:6px 0 10px}
 .eta strong{font-size:26px;color:var(--tx);line-height:1}
 .eta small{display:block;color:var(--muted);font-size:12.5px}
-.favs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:0 -2px 8px}
+.favs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin:12px 0 4px;scrollbar-width:none}
+.favs::-webkit-scrollbar{display:none}
 .fav{flex:none;padding:9px 14px;border-radius:999px;background:var(--mint);color:var(--tx);font-weight:700;font-size:13.5px;white-space:nowrap}
 .fav.add{background:var(--card);border:1.5px dashed var(--line);color:var(--muted)}
 .sec{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--tx);font-weight:800;margin:14px 0 6px}
@@ -189,3 +190,10 @@ input[type=color]{height:44px;padding:3px;border-radius:12px;width:100%;border:1
 :root[data-modo=escuro] .brandchip,:root[data-modo=escuro] .mapmode{color:#e9f0f2}
 :root[data-modo=escuro] .sheet img{filter:none}
 :root[data-modo=escuro] .field input::placeholder,:root[data-modo=escuro] .ai input::placeholder{color:#7f9398}
+
+.hirow{gap:8px}
+.hirow .hi{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip-on.mini{margin:0;padding:6px 10px;font-size:12px;border-radius:999px;white-space:nowrap}
+#chipOn[data-mini]{flex:none}
+.sheet .tabs{margin:10px 0}
+.cur{margin-bottom:8px}

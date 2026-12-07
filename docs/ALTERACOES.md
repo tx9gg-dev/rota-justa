@@ -28,3 +28,4 @@
 - Tema escuro agora vale para o **app inteiro** (telas, cartões, campos, botões), não só o mapa. Liga no 🌙 do mapa ou em Ajustes ("Tema escuro"); lembra a escolha; funciona nos apps do passageiro, motorista e demais páginas.
 - Mapa escuro com ruas bem mais visíveis (ruas, prédios, água e textos clareados em cima do estilo do OpenFreeMap).
 - `supabase/migrar-cpf.sql`: contas antigas (e-mail real) passam a entrar por CPF + mesma senha.
+- v5.2: tela inicial do passageiro mais compacta (aviso "N online" ao lado do nome, sem a lista de Recentes, favoritos com espaço certo abaixo da busca e Casa primeiro); o aviso de motoristas online aparece logo ao entrar.

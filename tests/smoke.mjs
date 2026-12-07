@@ -209,7 +209,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   const { p, erros } = await pagina({ mockFrota: 'sim' });
   await p.goto(base + '/');
   await p.waitForSelector('#chipOn .chip-on');
-  assert.match(await texto(p, '#chipOn'), /2 motoristas online/);
+  assert.match(await texto(p, '#chipOn'), /2 online/);
   await p.click('[data-act=ajustes]');
   await p.waitForSelector('#fRot');
   assert.match(await texto(p, '#sheet'), /Lugares favoritos/);

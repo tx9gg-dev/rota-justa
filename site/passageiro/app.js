@@ -178,7 +178,7 @@ async function atualizarAjuste() {
 function htmlHome() {
   const e = S.aba2 === 'embarque';
   const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
-  return `<div class="hirow"><p class="hi">Oi, ${esc(primeiroNome())}</p><button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}${chipBox()}
+  return `<div class="hirow"><p class="hi">Oi, ${esc(primeiroNome())}</p>${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}
     <div class="tabs"><button data-act="aba2" data-v="embarque" class="${e ? 'on' : ''}">📍 Embarque</button><button data-act="aba2" data-v="destino" class="${e ? '' : 'on'}">🏁 Para onde</button></div>
     ${e ? abaEmbarque() : abaDestino()}`;
 }
@@ -198,19 +198,20 @@ function abaDestino() {
     <button class="ghostbtn" data-act="marcar-destino">🗺 Escolher no mapa</button>
     <button class="linkbtn" data-act="precos">Ver preços por cidade</button>`;
 }
-function chipOnline() {
+function chipOnline(mini) {
   if (!S.pref.carros || S.nOnline == null) return '';
-  return S.nOnline > 0
-    ? `<div class="chip-on"><i></i>${S.nOnline} motorista${S.nOnline > 1 ? 's' : ''} online perto de você</div>`
-    : '<div class="chip-on off"><i></i>Nenhum motorista online agora</div>';
+  const m = mini ? ' mini' : '';
+  if (S.nOnline > 0) return `<div class="chip-on${m}"><i></i>${mini ? `${S.nOnline} online` : `${S.nOnline} motorista${S.nOnline > 1 ? 's' : ''} online perto de você`}</div>`;
+  return `<div class="chip-on off${m}"><i></i>${mini ? 'Sem motoristas' : 'Nenhum motorista online agora'}</div>`;
 }
-const chipBox = () => `<div id="chipOn">${chipOnline()}</div>`;
-function pintarChip() { const el = $('#chipOn'); if (el) el.innerHTML = chipOnline(); }
+const chipBox = (mini) => `<div id="chipOn" ${mini ? 'data-mini="1"' : ''}>${chipOnline(mini)}</div>`;
+function pintarChip() { const el = $('#chipOn'); if (el) el.innerHTML = chipOnline(!!el.dataset.mini); }
 
 function blocoFavs() {
-  const f = S.favs.map((x, i) => `<button class="fav" data-act="fav-ir" data-i="${i}">${iconeFav(x.rotulo)} ${esc(x.rotulo)}</button>`).join('');
-  const rec = S.recentes.length ? `<div class="sec">Recentes</div><div class="list">${S.recentes.map((r, i) => `<button class="row" data-act="rec-ir" data-i="${i}"><span><b>${esc(r.nome)}</b><small>${fmtData(r.quando)}</small></span></button>`).join('')}</div>` : '';
-  return `<div class="favs">${f}<button class="fav add" data-act="ajustes">＋ Favorito</button></div>${rec}`;
+  const ordem = (r) => (/casa|lar/i.test(r) ? 0 : /trabalho|servi|empresa/i.test(r) ? 1 : 2);
+  const f = S.favs.map((x, i) => ({ x, i })).sort((p, q) => ordem(p.x.rotulo) - ordem(q.x.rotulo))
+    .map(({ x, i }) => `<button class="fav" data-act="fav-ir" data-i="${i}">${iconeFav(x.rotulo)} ${esc(x.rotulo)}</button>`).join('');
+  return `<div class="favs">${f}<button class="fav add" data-act="ajustes">＋ Favorito</button></div>`;
 }
 
 /** Lista de resultados com número (o mesmo número aparece no pino do mapa). */
@@ -440,8 +441,7 @@ function mostrarFrota() {
 }
 async function atualizarFrota() {
   if (!sb || !S.uid) return;
-  const busca = S.tela === 'corrida' && S.corrida && S.corrida.status === 'buscando';
-  if (!busca && !['home', 'confirmar', 'embarque'].includes(S.tela)) return;
+  if (S.corrida && ['aceita', 'chegou', 'em_andamento'].includes(S.corrida.status)) return;   // com motorista a caminho não precisa
   try {
     const { data, error } = await sb.rpc('motoristas_proximos', { p_lat: S.origem.lat, p_lng: S.origem.lng, p_raio_km: 12 });
     if (error || !Array.isArray(data)) return;  // v5.sql ainda não rodou: sem carros, sem erro
@@ -463,20 +463,6 @@ async function carregarFavs() {
     const { data, error } = await sb.from('locais_favoritos').select('*').order('criado_em');
     if (!error && data) S.favs = data;
   } catch (e) { /* tabela ainda não existe */ }
-}
-async function carregarRecentes() {
-  try {
-    const { data } = await sb.from('corridas').select('destino_nome,destino_lat,destino_lng,criado_em').eq('passageiro_id', S.uid).order('criado_em', { ascending: false }).limit(30);
-    const vistos = new Set(), r = [];
-    for (const x of data || []) {
-      const k = (+x.destino_lat).toFixed(3) + ',' + (+x.destino_lng).toFixed(3);
-      if (vistos.has(k)) continue;
-      vistos.add(k);
-      r.push({ nome: x.destino_nome, lat: +x.destino_lat, lng: +x.destino_lng, quando: x.criado_em });
-      if (r.length >= 5) break;
-    }
-    S.recentes = r;
-  } catch (e) { /* sem recentes */ }
 }
 async function salvarFav(nome, lat, lng) {
   const rotulo = (S.favRot || '').trim();
@@ -620,7 +606,6 @@ async function acao(a, d) {
     case 'fav-mapa': if (!(S.favRot || '').trim()) return toast('Dê um nome ao lugar primeiro (ex.: Casa).'); ir('mapa-fav'); break;
     case 'fav-del': { const x = S.favs[+d.i]; if (x && confirm(`Remover "${x.rotulo}"?`)) { await sb.from('locais_favoritos').delete().eq('id', x.id); await carregarFavs(); render(); } break; }
     case 'fav-ir': { const x = S.favs[+d.i]; if (x) escolherDestino({ nome: x.nome, lat: +x.lat, lng: +x.lng, cidade: cidadeTarifa({ lat: +x.lat, lng: +x.lng }) }); break; }
-    case 'rec-ir': { const x = S.recentes[+d.i]; if (x) escolherDestino({ nome: x.nome, lat: x.lat, lng: x.lng, cidade: cidadeTarifa({ lat: x.lat, lng: x.lng }) }); break; }
 
     // embarque
     case 'trocar-origem': S.voltarOrigem = S.tela; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); break;
@@ -748,7 +733,7 @@ async function concluir() {
 function fimDaCorrida() {
   pararAssinaturas();
   S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false; S.eta = null; S.etaRef = null; S.motLugar = ''; S.motLugarRef = null;
-  carregarRecentes(); atualizarFrota();
+  atualizarFrota();
   ir('home');
 }
 
@@ -933,7 +918,6 @@ async function iniciarSessao() {
     if (tar && tar.length) S.tarifas = Object.fromEntries(tar.map((t) => [t.cidade, { ...t, lat: +t.lat, lng: +t.lng, base: +t.base, raio_km: +t.raio_km, km_extra: +t.km_extra }]));
     S.privado = priv;
     carregarFavs().then(() => { if (S.tela === 'home' && S.aba2 === 'destino') render(); });
-    carregarRecentes().then(() => { if (S.tela === 'home' && S.aba2 === 'destino' && !$('#qDest')?.value) render(); });
     iniciarFrota();
     if (ativas && ativas[0]) {
       S.corrida = ativas[0];
