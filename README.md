@@ -135,3 +135,6 @@ Leia `docs/SEGURANCA.md`: lá está o que já foi feito e o que você precisa li
 - CPF, telefone, CNH e documentos ficam em tabelas separadas, visíveis só ao dono e ao admin. O parceiro da corrida vê nome, foto, nota e o carro.
 - O **preço, o código de 4 dígitos e quem pode aceitar, iniciar ou finalizar** são decididos no servidor (funções SQL). O navegador não consegue burlar.
 - Ninguém muda o próprio papel, CPF, status de aprovação ou nota.
+
+## Atualização v5
+Rode `supabase/v5.sql` (depois de v3 e v4). Lista completa do que já foi feito: `docs/ALTERACOES.md`.

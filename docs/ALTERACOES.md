@@ -1,0 +1,25 @@
+# Tudo que já foi feito no Rota Justa (para trocar de chat sem perder nada)
+
+## Instalação e login (primeiras conversas)
+- Guia de instalação: Supabase + GitHub + Cloudflare Pages (https://rota-justa.pages.dev).
+- Login por CPF + senha (sem e-mail real); cadastro por função `cadastrar_conta`; cliente só vê o app do passageiro, motorista tem página própria.
+- Painel admin (aprovar motoristas, tarifas, ajustes); conta admin que também usa os dois apps; correção de erros de permissão, "conta é de passageiro/motorista" e limite de cadastro.
+- Motorista aceita corrida: mensagem correta quando outro aceitou ou quando é a própria conta.
+
+## v2 (visual e uso)
+- Temas/cores em Ajustes do admin, logo nova, ícone e imagem de compartilhamento (WhatsApp/aba).
+- Tela inicial sem lista de cidades: duas abas "Embarque" e "Para onde"; busca de lugares com resultados numerados no mapa; mapa grátis com pontos de referência; preços por cidade.
+
+## v3 / v4 / clima (feitos pela outra conversa — não mexer)
+- Preço automático por regras (noite, sexta/sábado, chuva, demanda), teto de 15%, R$ 12,00 até 1,5 km e R$ 2,50/km depois, centavos de 10 em 10, editável em Admin > Ajustes. Preço travado e reconfirmação se mudar.
+- Segurança: admin em /tx9ggadmin com código no celular (MFA) e saída por inatividade, auditoria, cadastro com limite por IP, login sem revelar CPF, cabeçalhos CSP/HSTS, banco fechado por padrão.
+- Correções de endereço (Mandaguari / Vila Operária), botão de mapa escuro 🌙.
+
+## v5 (esta atualização)
+- **Carros online no mapa**: o passageiro vê os motoristas online perto (carrinhos novos, bonitos, em movimento suave) e o aviso "N motoristas online perto de você" (início, confirmar e buscando).
+- **Motorista a caminho**: tempo estimado de chegada em minutos, distância, lugar aproximado do motorista, linha da rota até o passageiro e carro que anda animado, virando para a direção certa. Durante a viagem mostra o tempo até o destino.
+- **Navegação dentro do app para o motorista** (sem abrir o Google Maps): faixa de manobra no topo, distância até a curva, tempo e km restantes, voz em português (liga/desliga), mapa que segue o carro, botão Seguir, recálculo se sair da rota. O link do Google Maps só aparece se a rota falhar.
+- **Ajustes do passageiro** (⚙️ na tela inicial): lugares favoritos (Casa, Trabalho e outros; salvar por busca, localização atual, embarque ou mapa; até 10), mapa escuro, mostrar/ocultar carros, sons, pagamento padrão, perfil, termos, sair. Favoritos e destinos recentes aparecem em "Para onde".
+- **Ajustes do motorista** (no perfil): voz da navegação, som de nova corrida, mapa escuro.
+- Correção: com corrida em andamento, ao reabrir o app o GPS do motorista não ligava; agora liga.
+- Banco: `supabase/v5.sql` (função `motoristas_proximos`, tabela `locais_favoritos` com RLS e limite). Testado num PostgreSQL real.

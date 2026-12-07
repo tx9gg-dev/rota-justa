@@ -52,25 +52,27 @@ export function criarMapa(el, onClick) {
     if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
   });
   // Botão claro/escuro (lembra a escolha neste aparelho)
+  let botao = null;
+  const aplicarEscuro = (v) => {
+    escuro = !!v; gravarEscuro(escuro);
+    if (botao) { botao.textContent = escuro ? '☀️' : '🌙'; botao.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); }
+    el2.classList.toggle('mapa-escuro', escuro);
+    const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
+    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
+  };
   const Botao = L.Control.extend({
     onAdd() {
-      const b = L.DomUtil.create('button', 'mapmode');
+      const b = botao = L.DomUtil.create('button', 'mapmode');
       b.type = 'button';
-      const atualizar = () => { b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); };
-      atualizar();
+      b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro');
       L.DomEvent.disableClickPropagation(b);
-      b.onclick = () => {
-        escuro = !escuro; gravarEscuro(escuro); atualizar();
-        el2.classList.toggle('mapa-escuro', escuro);
-        const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
-        if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
-      };
+      b.onclick = () => aplicarEscuro(!escuro);
       return b;
     },
   });
   new Botao({ position: 'topright' }).addTo(m);
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution(TILE_ATTR).addTo(m);
-  const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '' };
+  const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '', frota: [], setEscuro: aplicarEscuro, escuro: () => escuro };
   if (onClick) m.on('click', (e) => onClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));
   setTimeout(() => m.invalidateSize(), 200);
   return mp;
@@ -91,9 +93,9 @@ export function destino(mp, ll, nome) {
     .addTo(mp.g);
 }
 
-export function linha(mp, pts, { tracejada = false } = {}) {
+export function linha(mp, pts, { tracejada = false, cor = '#FF6B57', largura = 5, opacidade = 1 } = {}) {
   if (!mp || !pts || pts.length < 2) return;
-  L.polyline(pts, { color: '#FF6B57', weight: 5, lineCap: 'round', dashArray: tracejada ? '1 9' : null }).addTo(mp.g);
+  L.polyline(pts, { color: cor, weight: largura, opacity: opacidade, lineCap: 'round', lineJoin: 'round', dashArray: tracejada ? '1 9' : null }).addTo(mp.g);
 }
 
 export function enquadrar(mp, pts, { baixo = 320, chave } = {}) {
@@ -109,23 +111,85 @@ export function enquadrar(mp, pts, { baixo = 320, chave } = {}) {
   }
 }
 
-const iconeCarro = () =>
-  L.divIcon({
-    className: '', iconSize: [26, 26], iconAnchor: [13, 13],
-    html: '<div class="carico"><svg viewBox="0 0 26 26"><rect x="5" y="1" width="16" height="24" rx="7" fill="#0B5F63" stroke="#fff" stroke-width="2"/><rect x="8" y="6" width="10" height="7" rx="2.5" fill="#FF6B57"/></svg></div>',
-  });
+/* ---------------------------------------------------------------- carros */
+// Carro visto de cima, com sombra, vidros e faróis. A cor segue o tema do app.
+const carroSvg = (cor) => `<svg viewBox="0 0 40 72" aria-hidden="true">
+  <ellipse cx="21" cy="41" rx="17" ry="32" fill="#000" opacity=".22"/>
+  <path d="M20 3C30 3 35 10 35 20V54C35 64 29 69 20 69S5 64 5 54V20C5 10 10 3 20 3Z" fill="${cor}" stroke="#fff" stroke-width="2.6"/>
+  <path d="M10 22Q20 16.5 30 22L28 32Q20 29 12 32Z" fill="#17282A" opacity=".92"/>
+  <rect x="10.5" y="32" width="19" height="15" rx="4" fill="#fff" opacity=".28"/>
+  <path d="M12 49Q20 52 28 49L30 57Q20 61 10 57Z" fill="#17282A" opacity=".88"/>
+  <ellipse cx="11.5" cy="7.5" rx="3" ry="2" fill="#FFF1B0"/><ellipse cx="28.5" cy="7.5" rx="3" ry="2" fill="#FFF1B0"/>
+  <rect x="1.5" y="24" width="4.5" height="6" rx="2" fill="${cor}" stroke="#fff" stroke-width="1.6"/><rect x="34" y="24" width="4.5" height="6" rx="2" fill="${cor}" stroke="#fff" stroke-width="1.6"/>
+</svg>`;
+const iconeCarro = (cor, escala = 1) => {
+  const w = Math.round(30 * escala), h = Math.round(54 * escala);
+  return L.divIcon({ className: '', iconSize: [w, h], iconAnchor: [w / 2, h / 2], html: `<div class="carico" style="width:${w}px;height:${h}px">${carroSvg(cor)}</div>` });
+};
 
+const rad = (g) => (g * Math.PI) / 180;
+/** Direção (graus, 0 = norte) de a para b. */
+export function rumo(a, b) {
+  const dy = b.lat - a.lat, dx = (b.lng - a.lng) * Math.cos(rad((a.lat + b.lat) / 2));
+  return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+}
+function girarCarro(mk, ang) {
+  const atual = mk._ang == null ? ang : mk._ang;
+  mk._ang = atual + ((((ang - atual) % 360) + 540) % 360) - 180; // sempre pelo lado mais curto
+  const el = mk.getElement && mk.getElement();
+  const c = el && el.querySelector('.carico');
+  if (c) c.style.transform = `rotate(${mk._ang}deg)`;
+}
+/** Desliza o marcador até o novo ponto (suave) e vira o carro para onde ele anda. */
+export function deslizar(mk, ll, ms) {
+  const de = mk.getLatLng(), para = L.latLng(ll), dist = de.distanceTo(para);
+  if (dist < 2) return;
+  if (mk._raf) cancelAnimationFrame(mk._raf);
+  if (dist > 800) { mk.setLatLng(para); mk._raf = null; return; } // salto grande: não faz sentido animar
+  if (dist > 6) girarCarro(mk, rumo(de, para));
+  const t0 = performance.now(), dur = ms || Math.min(5000, Math.max(700, dist * 90));
+  const passo = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    mk.setLatLng([de.lat + (para.lat - de.lat) * k, de.lng + (para.lng - de.lng) * k]);
+    mk._raf = k < 1 ? requestAnimationFrame(passo) : null;
+  };
+  mk._raf = requestAnimationFrame(passo);
+}
+
+/** O carro do motorista da corrida (destaque). A primeira vez aparece parado; depois desliza. */
 export function moverCarro(mp, ll) {
   if (!mp || !ll) return;
-  if (!mp.car) mp.car = L.marker(ll, { icon: iconeCarro(), interactive: false, zIndexOffset: 1000 }).addTo(mp.m);
-  mp.car.setLatLng(ll);
+  if (!mp.car) {
+    mp.car = L.marker(ll, { icon: iconeCarro('var(--coral)', 1.1), interactive: false, zIndexOffset: 1000 }).addTo(mp.m);
+    return;
+  }
+  deslizar(mp.car, ll);
 }
 export function removerCarro(mp) {
   if (mp && mp.car) {
+    if (mp.car._raf) cancelAnimationFrame(mp.car._raf);
     mp.car.remove();
     mp.car = null;
   }
 }
+
+/** Posição atual do carro do motorista (para a câmera seguir). */
+export const posCarro = (mp) => (mp && mp.car ? mp.car.getLatLng() : null);
+
+/** Carros livres por perto (menores, na cor do tema). Reaproveita os marcadores para eles deslizarem em vez de pular. */
+export function frota(mp, pontos) {
+  if (!mp) return;
+  const sobra = [...mp.frota], novos = [];
+  for (const p of pontos || []) {
+    let k = -1, kd = 600;
+    sobra.forEach((m, i) => { const d = m.getLatLng().distanceTo(p); if (d < kd) { kd = d; k = i; } });
+    if (k >= 0) { const m = sobra.splice(k, 1)[0]; deslizar(m, p, 3000); novos.push(m); }
+    else novos.push(L.marker(p, { icon: iconeCarro('var(--teal)', 0.72), interactive: false, zIndexOffset: 300 }).addTo(mp.m));
+  }
+  sobra.forEach((m) => { if (m._raf) cancelAnimationFrame(m._raf); m.remove(); });
+  mp.frota = novos;
+}
+export const removerFrota = (mp) => frota(mp, []);
 
 /** Marcador numerado (resultado de busca). `aoTocar` recebe o número. */
 export function numerado(mp, ll, n, { aoTocar, ativo = false } = {}) {

@@ -8,3 +8,4 @@ export PGDATABASE=rj_teste
 psql -q -v ON_ERROR_STOP=1 -f $d/tests/supabase-falso.sql >/dev/null 2>&1
 for f in schema admin v3 v4; do psql -q -v ON_ERROR_STOP=1 -f $d/supabase/$f.sql >/dev/null 2>&1; done
 psql -q -v ON_ERROR_STOP=1 -f $d/tests/seguranca.sql 2>&1 | grep -E "SEGURANCA OK|ERROR|assert"
+psql -q -v ON_ERROR_STOP=1 -f $d/supabase/v5.sql >/dev/null 2>&1; psql -q -f $d/tests/v5.sql 2>&1 | grep -E "V5 OK|ERROR"

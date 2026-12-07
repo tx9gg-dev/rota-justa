@@ -3,26 +3,37 @@ import { CENTER, CIDADE_BASE, VERSAO_TERMOS } from '../shared/config.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
-import { iniciarAudio, aviso } from '../shared/som.js';
+import { iniciarAudio, aviso, emMudo, alternarMudo } from '../shared/som.js';
 import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
 import { carregarConfig, configLocal } from '../shared/tema.js';
-import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado } from '../shared/map.js';
+import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado, frota } from '../shared/map.js';
+import { rotaPassos, fmtMin, fmtDist } from '../shared/nav.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
 const PAG = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro' };
 const ORIGEM_PADRAO = { nome: 'Centro de ' + CIDADE_BASE, lat: CENTER[0], lng: CENTER[1] };
 
+/* preferências do aparelho (Ajustes) */
+const PREF_PADRAO = { pay: 'pix', carros: true };
+function lerPref() {
+  try { return { ...PREF_PADRAO, ...JSON.parse(localStorage.getItem('rj-pref') || '{}') }; } catch (e) { return { ...PREF_PADRAO }; }
+}
+function salvarPref() { try { localStorage.setItem('rj-pref', JSON.stringify(S.pref)); } catch (e) { /* sem armazenamento */ } }
+const iconeFav = (r) => { const t = String(r).toLowerCase(); return /casa|lar/.test(t) ? '🏠' : /trabalho|servi|empresa/.test(t) ? '💼' : /escola|facul|estudo/.test(t) ? '🎓' : '⭐'; };
+
 const S = {
+  pref: lerPref(), frota: [], nOnline: null, favs: [], recentes: [], favRot: '', bFav: { msg: '', itens: [] },
+  eta: null, etaRef: null, motLugar: '', motLugarRef: null,
   tela: 'boot', aba: 'login', uid: null, perfil: null, privado: null, tarifas: TARIFAS_PADRAO,
   origem: { ...ORIGEM_PADRAO }, voltarOrigem: 'home', aba2: 'destino', bDest: { msg: '', itens: [] }, cfg: configLocal(),
-  cidade: null, destino: null, orc: null, dividida: false, pay: 'pix',
+  cidade: null, destino: null, orc: null, dividida: false, pay: lerPref().pay,
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
   estrelas: 0, sos: false, historico: [], recibo: null, tok: 0,
 };
 const mp = criarMapa($('#map'), aoClicarMapa);
-let canal = null, canalMot = null, poll = null, iniciando = false;
+let canal = null, canalMot = null, poll = null, iniciando = false, tFrota = null;
 
 const tarifaDe = (cidade) => (cidade && S.tarifas[cidade]) || null;
 const primeiroNome = () => ((S.perfil && S.perfil.nome) || '').split(' ')[0] || '';
@@ -106,6 +117,7 @@ const TELAS = {
       ${S.destino.semNumero ? '<div class="note">Esse endereço não tem o número exato no mapa. Ajuste o ponto pra o motorista chegar na porta certa.</div>' : ''}
       <button class="ghostbtn" style="margin:0 0 8px" data-act="ajustar-ponto">📍 Ajustar ponto no mapa</button>
       <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
+      ${chipBox()}
       <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
       <div class="conta">${linhasConta(o)}</div>
       ${o.podeDividir ? `<div class="share"><span><b>Dividir o carro</b><small>Até 3 pessoas, cada uma paga 35% menos</small></span><button class="sw ${S.dividida ? 'on' : ''}" data-act="dividir" aria-label="Dividir"><i></i></button></div>` : ''}
@@ -116,6 +128,10 @@ const TELAS = {
   },
 
   corrida: { html: htmlCorrida },
+  ajustes: { full: true, html: htmlAjustes },
+  'mapa-fav': {
+    html: () => `<button class="back" data-act="ajustes">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque no lugar que você quer salvar como <b>${esc(S.favRot || 'favorito')}</b>.</div>`,
+  },
   perfil: { full: true, html: htmlPerfil },
   recibo: { full: true, html: htmlRecibo },
 };
@@ -162,7 +178,7 @@ async function atualizarAjuste() {
 function htmlHome() {
   const e = S.aba2 === 'embarque';
   const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
-  return `<p class="hi">Oi, ${esc(primeiroNome())}</p>${aviso}
+  return `<div class="hirow"><p class="hi">Oi, ${esc(primeiroNome())}</p><button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}${chipBox()}
     <div class="tabs"><button data-act="aba2" data-v="embarque" class="${e ? 'on' : ''}">📍 Embarque</button><button data-act="aba2" data-v="destino" class="${e ? '' : 'on'}">🏁 Para onde</button></div>
     ${e ? abaEmbarque() : abaDestino()}`;
 }
@@ -178,9 +194,25 @@ function abaDestino() {
   return `<div class="cur"><i class="dot"></i><span><small>Saindo de</small><b>${esc(S.origem.nome)}</b></span><button class="linkbtn" style="margin:0" data-act="aba2" data-v="embarque">alterar</button></div>
     <div class="ai"><input id="qDest" placeholder="Para onde? Rua, mercado, farmácia, praça…" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
     ${listaLugares(S.bDest, 'pick-dest', true)}
+    ${S.bDest.itens.length || S.bDest.msg ? '' : blocoFavs()}
     <button class="ghostbtn" data-act="marcar-destino">🗺 Escolher no mapa</button>
     <button class="linkbtn" data-act="precos">Ver preços por cidade</button>`;
 }
+function chipOnline() {
+  if (!S.pref.carros || S.nOnline == null) return '';
+  return S.nOnline > 0
+    ? `<div class="chip-on"><i></i>${S.nOnline} motorista${S.nOnline > 1 ? 's' : ''} online perto de você</div>`
+    : '<div class="chip-on off"><i></i>Nenhum motorista online agora</div>';
+}
+const chipBox = () => `<div id="chipOn">${chipOnline()}</div>`;
+function pintarChip() { const el = $('#chipOn'); if (el) el.innerHTML = chipOnline(); }
+
+function blocoFavs() {
+  const f = S.favs.map((x, i) => `<button class="fav" data-act="fav-ir" data-i="${i}">${iconeFav(x.rotulo)} ${esc(x.rotulo)}</button>`).join('');
+  const rec = S.recentes.length ? `<div class="sec">Recentes</div><div class="list">${S.recentes.map((r, i) => `<button class="row" data-act="rec-ir" data-i="${i}"><span><b>${esc(r.nome)}</b><small>${fmtData(r.quando)}</small></span></button>`).join('')}</div>` : '';
+  return `<div class="favs">${f}<button class="fav add" data-act="ajustes">＋ Favorito</button></div>${rec}`;
+}
+
 /** Lista de resultados com número (o mesmo número aparece no pino do mapa). */
 function listaLugares(b, act, comPreco = false) {
   const msg = b.msg ? `<p class="hint">${esc(b.msg)}</p>` : '';
@@ -254,6 +286,7 @@ function htmlCorrida() {
 
   if (c.status === 'buscando') {
     return `<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Chamando motoristas…</h2>
+      ${chipBox()}
       <p class="hint" style="text-align:center">Preço travado ${brl(c.preco)} · ${pag}, direto ao motorista.</p>
       <button class="ghostbtn" data-act="cancelar">Cancelar</button>`;
   }
@@ -271,10 +304,46 @@ function htmlCorrida() {
   const status = { aceita: 'Motorista a caminho', chegou: 'Seu motorista chegou. Pode entrar no carro.', em_andamento: `Em viagem para ${esc(c.destino_nome)}` }[c.status];
   const codigo = (c.status === 'aceita' || c.status === 'chegou') && S.codigo
     ? `<div class="code"><small>Seu código de segurança</small><b>${esc(S.codigo)}</b><small>${c.status === 'chegou' ? 'Diga ao motorista pra ele iniciar a corrida.' : 'Só diga ao motorista quando entrar no carro.'}</small></div>` : '';
-  return `${cartao}<h2>${status}</h2>${codigo}
+  return `${cartao}<h2>${status}</h2><div id="etaBox">${etaHtml()}</div>${codigo}
     <p class="hint">Preço travado ${brl(c.preco)} · ${pag}, direto ao motorista.</p>
     <button class="sosbtn" data-act="sos">🆘 Emergência</button>
     ${c.status !== 'em_andamento' ? '<button class="ghostbtn" data-act="cancelar">Cancelar corrida</button>' : ''}`;
+}
+
+function etaHtml() {
+  const c = S.corrida;
+  if (!c || !['aceita', 'em_andamento'].includes(c.status)) return '';
+  if (!S.mot || S.mot.lat == null) return '<div class="eta"><span><b>Localizando o motorista…</b><small>Assim que ele mandar o GPS, mostramos o tempo.</small></span></div>';
+  if (!S.eta || S.eta.status !== c.status) return '<div class="eta"><span><b>Calculando o tempo…</b></span></div>';
+  const e = S.eta;
+  const onde = S.motLugar ? `motorista perto de ${esc(S.motLugar)}` : 'veja o carro no mapa';
+  return c.status === 'aceita'
+    ? `<div class="eta"><strong>${fmtMin(e.min)}</strong><span><b>Chega até você</b><small>a ${fmtDist(e.km * 1000)} · ${onde}</small></span></div>`
+    : `<div class="eta"><strong>${fmtMin(e.min)}</strong><span><b>Para chegar ao destino</b><small>faltam ${fmtDist(e.km * 1000)}</small></span></div>`;
+}
+function pintarEta() { const el = $('#etaBox'); if (el) el.innerHTML = etaHtml(); }
+
+/** Tempo até o motorista chegar (ou até o destino). Refaz a rota no máximo a cada 15 s ou se ele andou mais de 120 m. */
+async function atualizarEta(forcar) {
+  const c = S.corrida;
+  if (!c || !S.mot || S.mot.lat == null || !['aceita', 'em_andamento'].includes(c.status)) { if (S.eta) { S.eta = null; pintarEta(); } return; }
+  const me = [+S.mot.lat, +S.mot.lng];
+  const alvo = c.status === 'aceita' ? [c.origem_lat, c.origem_lng] : [c.destino_lat, c.destino_lng];
+  const u = S.etaRef, agora = Date.now();
+  if (!forcar && u && u.status === c.status && agora - u.t < 15000 && hav(u.de, me) < 0.12) return;
+  S.etaRef = { t: agora, de: me, status: c.status };
+  const r = await rotaPassos(me, alvo, { passos: false });
+  if (!S.corrida || S.corrida.id !== c.id || S.corrida.status !== c.status) return;
+  if (r) S.eta = { min: r.min, km: r.km, pts: r.pts, status: c.status };
+  else { const km = hav(me, alvo) * 1.3; S.eta = { min: Math.max(1, Math.round(km / 25 * 60)), km, pts: null, status: c.status }; }
+  pintarEta();
+  desenhar();
+  // lugar aproximado do motorista (só quando ele andou bem)
+  if (c.status === 'aceita' && (!S.motLugarRef || hav(S.motLugarRef, me) > 0.3)) {
+    S.motLugarRef = me;
+    const n = await reverso(me[0], me[1]);
+    if (n && S.corrida && S.corrida.id === c.id) { S.motLugar = String(n).split(',')[0]; pintarEta(); }
+  }
 }
 
 function htmlSos() {
@@ -293,6 +362,7 @@ function htmlPerfil() {
   const p = S.perfil || {};
   const v = S.privado || {};
   return `<button class="back" data-act="perfil-voltar">‹ Voltar</button><h2>Meu perfil</h2>
+    <button class="ghostbtn" style="margin-top:0" data-act="ajustes">⚙️ Ajustes do app e lugares favoritos</button>
     <div class="pf">${avatar(p, 88)}<label class="up">${p.foto_url ? 'Trocar foto' : 'Adicionar foto'}<input type="file" accept="image/*" id="foto" hidden></label></div>
     <label class="field"><span>Nome</span><input id="pNome" value="${esc(p.nome)}"></label>
     <label class="field"><span>CPF</span><input value="${esc(maskCpf(v.cpf))}" disabled></label>
@@ -336,12 +406,14 @@ function desenhar() {
   } else if (t === 'corrida' && S.corrida) {
     const c = S.corrida;
     const o = [c.origem_lat, c.origem_lng], d = [c.destino_lat, c.destino_lng];
+    const me = S.mot && S.mot.lat != null && ['aceita', 'chegou', 'em_andamento'].includes(c.status) ? [+S.mot.lat, +S.mot.lng] : null;
+    const vindo = !!me && c.status === 'aceita';
     ponto(mp, o);
     pinoDestino(mp, d, c.destino_nome);
-    linha(mp, S.rotaPts || [o, d]);
-    if (S.mot && S.mot.lat != null && ['aceita', 'chegou', 'em_andamento'].includes(c.status)) moverCarro(mp, [S.mot.lat, S.mot.lng]);
-    else removerCarro(mp);
-    enquadrar(mp, S.rotaPts || [o, d], { chave: `r|${c.id}|${c.status}|${!!S.rotaPts}` });
+    linha(mp, S.rotaPts || [o, d], vindo ? { tracejada: true, opacidade: 0.55 } : {});
+    if (vindo && S.eta && S.eta.pts && S.eta.status === 'aceita') linha(mp, S.eta.pts, { cor: '#0E9F8E', largura: 6 });
+    if (me) moverCarro(mp, me); else removerCarro(mp);
+    enquadrar(mp, vindo ? [me, o] : (S.rotaPts || [o, d]), { chave: `r|${c.id}|${c.status}|${me ? 1 : 0}|${!!S.rotaPts}` });
   } else if (t === 'cidade' || t === 'mapa-destino') {
     removerCarro(mp);
     if (S.cidade) enquadrar(mp, [[S.cidade.lat, S.cidade.lng]], { chave: 'cid|' + S.cidade.cidade });
@@ -357,6 +429,99 @@ function desenhar() {
       enquadrar(mp, [o, ...pts], { chave: `res|${act}|${busca.itens.map((r) => r.lat + ',' + r.lng).join(';')}|${o}`, baixo: 380 });
     } else enquadrar(mp, [o], { chave: `h|${o}` });
   }
+  mostrarFrota();
+}
+
+/** Carrinhos dos motoristas online (só onde faz sentido: início, confirmar e buscando). */
+function mostrarFrota() {
+  if (!mp) return;
+  const ok = S.pref.carros && (['home', 'confirmar', 'embarque'].includes(S.tela) || (S.tela === 'corrida' && S.corrida && S.corrida.status === 'buscando'));
+  frota(mp, ok ? S.frota : []);
+}
+async function atualizarFrota() {
+  if (!sb || !S.uid) return;
+  const busca = S.tela === 'corrida' && S.corrida && S.corrida.status === 'buscando';
+  if (!busca && !['home', 'confirmar', 'embarque'].includes(S.tela)) return;
+  try {
+    const { data, error } = await sb.rpc('motoristas_proximos', { p_lat: S.origem.lat, p_lng: S.origem.lng, p_raio_km: 12 });
+    if (error || !Array.isArray(data)) return;  // v5.sql ainda não rodou: sem carros, sem erro
+    S.frota = data.map((x) => [+x.lat, +x.lng]);
+    S.nOnline = data.length;
+    pintarChip();
+    mostrarFrota();
+  } catch (e) { /* sem rede: mantém o que tinha */ }
+}
+function iniciarFrota() {
+  if (tFrota) clearInterval(tFrota);
+  atualizarFrota();
+  tFrota = setInterval(atualizarFrota, 20000);
+}
+
+/* ------------------------------------------------------------------ favoritos e recentes */
+async function carregarFavs() {
+  try {
+    const { data, error } = await sb.from('locais_favoritos').select('*').order('criado_em');
+    if (!error && data) S.favs = data;
+  } catch (e) { /* tabela ainda não existe */ }
+}
+async function carregarRecentes() {
+  try {
+    const { data } = await sb.from('corridas').select('destino_nome,destino_lat,destino_lng,criado_em').eq('passageiro_id', S.uid).order('criado_em', { ascending: false }).limit(30);
+    const vistos = new Set(), r = [];
+    for (const x of data || []) {
+      const k = (+x.destino_lat).toFixed(3) + ',' + (+x.destino_lng).toFixed(3);
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      r.push({ nome: x.destino_nome, lat: +x.destino_lat, lng: +x.destino_lng, quando: x.criado_em });
+      if (r.length >= 5) break;
+    }
+    S.recentes = r;
+  } catch (e) { /* sem recentes */ }
+}
+async function salvarFav(nome, lat, lng) {
+  const rotulo = (S.favRot || '').trim();
+  if (!rotulo) return toast('Dê um nome ao lugar (ex.: Casa).');
+  if (rotulo.length > 24) return toast('Nome muito grande (máximo 24 letras).');
+  const dados = { nome: String(nome || 'Lugar salvo').slice(0, 160), lat, lng };
+  const ja = S.favs.find((x) => x.rotulo.toLowerCase() === rotulo.toLowerCase());
+  const { error } = ja
+    ? await sb.from('locais_favoritos').update(dados).eq('id', ja.id)
+    : await sb.from('locais_favoritos').insert({ rotulo, ...dados });
+  if (error) return toast(/row-level|policy/i.test(error.message || '') ? 'Limite de 10 lugares favoritos.' : 'Não consegui salvar agora. Tente de novo.');
+  await carregarFavs();
+  S.favRot = ''; S.bFav = { msg: '', itens: [] };
+  toast('Lugar salvo.');
+  ir('ajustes');
+}
+
+function htmlAjustes() {
+  const escuro = mp ? mp.escuro() : false;
+  const tg = (on, act) => `<button class="tgl ${on ? 'on' : ''}" data-act="${act}" aria-label="alternar"></button>`;
+  const favs = S.favs.length
+    ? `<div class="list">${S.favs.map((x, i) => `<div class="row"><span><b>${iconeFav(x.rotulo)} ${esc(x.rotulo)}</b><small>${esc(x.nome)}</small></span><button class="linkbtn" style="margin:0" data-act="fav-del" data-i="${i}">remover</button></div>`).join('')}</div>`
+    : '<p class="hint">Salve Casa, Trabalho ou outros lugares e chame o carro com um toque.</p>';
+  const busca = S.bFav.msg ? `<p class="hint">${esc(S.bFav.msg)}</p>` : '';
+  const res = S.bFav.itens.length ? `<div class="list">${S.bFav.itens.map((r, i) => `<button class="row" data-act="fav-pick" data-i="${i}"><span><b>${esc(r.nome)}</b><small>${esc(r.sub || '')}</small></span></button>`).join('')}</div>` : '';
+  return `<button class="back" data-act="ajustes-voltar">‹ Voltar</button><h2>Ajustes</h2>
+    <div class="sec">Lugares favoritos</div>${favs}
+    <div class="sec">Salvar um novo lugar</div>
+    <label class="field"><span>Nome do lugar</span><input id="fRot" maxlength="24" placeholder="Casa, Trabalho, Mãe…" value="${esc(S.favRot)}"></label>
+    <div class="favs"><button class="fav" data-act="fav-rot" data-v="Casa">🏠 Casa</button><button class="fav" data-act="fav-rot" data-v="Trabalho">💼 Trabalho</button></div>
+    <div class="ai"><input id="qFav" placeholder="Buscar o endereço" autocomplete="off"><button data-act="fav-buscar" aria-label="Buscar">⌕</button></div>
+    ${busca}${res}
+    <button class="ghostbtn" data-act="fav-aqui">📍 Usar onde estou agora</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="fav-embarque">Usar meu embarque: ${esc(S.origem.nome)}</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="fav-mapa">🗺 Marcar no mapa</button>
+    <div class="sec">Mapa e corrida</div>
+    <div class="opc"><span>Mapa escuro<small>Descansa a vista à noite</small></span>${tg(escuro, 'p-escuro')}</div>
+    <div class="opc"><span>Mostrar carros online no mapa<small>Veja os motoristas perto de você</small></span>${tg(S.pref.carros, 'p-carros')}</div>
+    <div class="opc"><span>Sons de aviso<small>Toca quando o motorista aceita</small></span>${tg(!emMudo(), 'p-som')}</div>
+    <div class="opc" style="display:block"><span>Pagamento padrão</span><div class="seg" style="margin-top:8px">${Object.entries(PAG).map(([k, v]) => `<button class="${S.pref.pay === k ? 'on' : ''}" data-act="p-pay" data-v="${k}">${v}</button>`).join('')}</div></div>
+    <div class="sec">Conta</div>
+    <button class="ghostbtn" data-act="perfil">👤 Meu perfil e histórico</button>
+    <a class="ghostbtn" style="margin-top:0" href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de uso</a>
+    <a class="ghostbtn" style="margin-top:0" href="../termos/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>
+    <button class="ghostbtn" style="margin-top:0" data-act="sair">Sair da conta</button>`;
 }
 
 async function carregarRota(de, para) {
@@ -374,6 +539,9 @@ async function aoClicarMapa(ll) {
     definirOrigem('Ponto marcado no mapa', ll[0], ll[1]);
     const n = await reverso(ll[0], ll[1]);
     if (n && S.origem.lat === ll[0]) { S.origem.nome = n; render(); }
+  } else if (S.tela === 'mapa-fav') {
+    const n = await reverso(ll[0], ll[1]);
+    salvarFav(n || 'Ponto marcado no mapa', ll[0], ll[1]);
   } else if (S.tela === 'mapa-destino') {
     const d = { nome: 'Ponto marcado no mapa', lat: ll[0], lng: ll[1] };
     d.cidade = cidadeTarifa(d);
@@ -427,6 +595,33 @@ async function acao(a, d) {
     case 'perfil-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : 'home'); break;
     case 'sair': await sb.auth.signOut(); break;
 
+    // ajustes e favoritos
+    case 'ajustes': S.bFav = { msg: '', itens: [] }; ir('ajustes'); break;
+    case 'ajustes-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : 'home'); break;
+    case 'p-escuro': if (mp) mp.setEscuro(!mp.escuro()); render(); break;
+    case 'p-carros': S.pref.carros = !S.pref.carros; salvarPref(); render(); break;
+    case 'p-som': alternarMudo(); render(); break;
+    case 'p-pay': S.pref.pay = d.v; S.pay = d.v; salvarPref(); render(); break;
+    case 'fav-rot': S.favRot = d.v; render(); break;
+    case 'fav-buscar': { const q = ($('#qFav') || {}).value; if (!q || !q.trim()) { S.bFav = { msg: 'Digite um endereço.', itens: [] }; render(); break; }
+      S.bFav = { msg: 'Buscando…', itens: [] }; render();
+      try { const it = await buscarLugares(q.trim(), { perto: [S.origem.lat, S.origem.lng] }); S.bFav = { msg: it.length ? '' : 'Não achei esse lugar. Tente incluir a cidade.', itens: it.slice(0, 5) }; }
+      catch (e) { S.bFav = { msg: 'Não consegui buscar agora.', itens: [] }; }
+      render(); const el = $('#qFav'); if (el) el.value = q; break; }
+    case 'fav-pick': { const r = S.bFav.itens[+d.i]; if (r) salvarFav(r.nome, r.lat, r.lng); break; }
+    case 'fav-embarque': salvarFav(S.origem.nome, S.origem.lat, S.origem.lng); break;
+    case 'fav-aqui':
+      if (!navigator.geolocation) return toast('Este navegador não oferece localização.');
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const la = +pos.coords.latitude.toFixed(5), lo = +pos.coords.longitude.toFixed(5);
+        salvarFav((await reverso(la, lo)) || 'Minha localização', la, lo);
+      }, () => toast('Não consegui pegar a localização. Libere o acesso no navegador.'), { enableHighAccuracy: true, timeout: 8000 });
+      break;
+    case 'fav-mapa': if (!(S.favRot || '').trim()) return toast('Dê um nome ao lugar primeiro (ex.: Casa).'); ir('mapa-fav'); break;
+    case 'fav-del': { const x = S.favs[+d.i]; if (x && confirm(`Remover "${x.rotulo}"?`)) { await sb.from('locais_favoritos').delete().eq('id', x.id); await carregarFavs(); render(); } break; }
+    case 'fav-ir': { const x = S.favs[+d.i]; if (x) escolherDestino({ nome: x.nome, lat: +x.lat, lng: +x.lng, cidade: cidadeTarifa({ lat: +x.lat, lng: +x.lng }) }); break; }
+    case 'rec-ir': { const x = S.recentes[+d.i]; if (x) escolherDestino({ nome: x.nome, lat: x.lat, lng: x.lng, cidade: cidadeTarifa({ lat: x.lat, lng: x.lng }) }); break; }
+
     // embarque
     case 'trocar-origem': S.voltarOrigem = S.tela; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); break;
     case 'voltar-origem': ir(S.voltarOrigem); break;
@@ -461,7 +656,7 @@ async function acao(a, d) {
     case 'ajustar-ponto': S.cidade = S.cidade || { cidade: S.destino.cidade || CIDADE_BASE, lat: S.destino.lat, lng: S.destino.lng }; ir('mapa-destino'); break;
 
     // confirmação
-    case 'pay': S.pay = d.v; render(); break;
+    case 'pay': S.pay = d.v; S.pref.pay = d.v; salvarPref(); render(); break;
     case 'dividir': S.dividida = !S.dividida; orcar(); render(); break;
     case 'chamar': chamar(); break;
 
@@ -484,6 +679,7 @@ function definirOrigem(nome, lat, lng) {
   if (S.voltarOrigem === 'home') S.aba2 = 'destino';
   S.bOrigem = { msg: '', itens: [] };
   ir(S.voltarOrigem);
+  atualizarFrota();
   if (S.voltarOrigem === 'confirmar' && S.destino) { orcar(); render(); carregarRota([lat, lng], [S.destino.lat, S.destino.lng]); }
 }
 function pegarGps() {
@@ -551,7 +747,8 @@ async function concluir() {
 }
 function fimDaCorrida() {
   pararAssinaturas();
-  S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false;
+  S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false; S.eta = null; S.etaRef = null; S.motLugar = ''; S.motLugarRef = null;
+  carregarRecentes(); atualizarFrota();
   ir('home');
 }
 
@@ -568,6 +765,7 @@ async function carregarParceiro() {
     ]);
     S.motPerfil = p; S.mot = m;
     assinarMotorista(c.motorista_id);
+    atualizarEta(true);
   } else {
     S.mot = null; S.motPerfil = null;
   }
@@ -592,7 +790,7 @@ function assinar() {
     if (data) aoMudar(data);
     if (S.mot && S.corrida && S.corrida.motorista_id) {
       const { data: m } = await sb.from('motoristas').select('lat,lng').eq('id', S.corrida.motorista_id).maybeSingle();
-      if (m && (m.lat !== S.mot.lat || m.lng !== S.mot.lng)) { S.mot = { ...S.mot, ...m }; desenhar(); }
+      if (m && (m.lat !== S.mot.lat || m.lng !== S.mot.lng)) { S.mot = { ...S.mot, ...m }; desenhar(); atualizarEta(); }
     }
   }, 5000);
 }
@@ -601,7 +799,7 @@ function assinarMotorista(motId) {
   if (canalMot) sb.removeChannel(canalMot);
   canalMot = sb.channel('mot-' + motId)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'motoristas', filter: 'id=eq.' + motId }, (p) => {
-      if (S.mot) { S.mot = { ...S.mot, lat: p.new.lat, lng: p.new.lng }; desenhar(); }
+      if (S.mot) { S.mot = { ...S.mot, lat: p.new.lat, lng: p.new.lng }; desenhar(); atualizarEta(); }
     })
     .subscribe();
 }
@@ -616,7 +814,9 @@ async function aoMudar(nova) {
   if (mudouMot) await carregarParceiro();
   if (mudouStatus && (nova.status === 'finalizada' || nova.status === 'cancelada')) pararAssinaturas();
   if (mudouStatus && (nova.status === 'aceita' || nova.status === 'chegou')) aviso();
+  if (mudouStatus) { S.eta = null; S.etaRef = null; }
   if (S.tela === 'corrida') render();
+  if (mudouStatus) atualizarEta(true);
 }
 
 /* ------------------------------------------------------------------ perfil */
@@ -706,7 +906,8 @@ async function fazerCadastro() {
 /* ------------------------------------------------------------------ início */
 function resetar() {
   pararAssinaturas();
-  Object.assign(S, { uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], origem: { ...ORIGEM_PADRAO } });
+  if (tFrota) { clearInterval(tFrota); tFrota = null; }
+  Object.assign(S, { frota: [], nOnline: null, favs: [], recentes: [], eta: null, etaRef: null, motLugar: '', uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], origem: { ...ORIGEM_PADRAO } });
 }
 
 async function iniciarSessao() {
@@ -731,6 +932,9 @@ async function iniciarSessao() {
     ]);
     if (tar && tar.length) S.tarifas = Object.fromEntries(tar.map((t) => [t.cidade, { ...t, lat: +t.lat, lng: +t.lng, base: +t.base, raio_km: +t.raio_km, km_extra: +t.km_extra }]));
     S.privado = priv;
+    carregarFavs().then(() => { if (S.tela === 'home' && S.aba2 === 'destino') render(); });
+    carregarRecentes().then(() => { if (S.tela === 'home' && S.aba2 === 'destino' && !$('#qDest')?.value) render(); });
+    iniciarFrota();
     if (ativas && ativas[0]) {
       S.corrida = ativas[0];
       await carregarParceiro();
@@ -757,6 +961,7 @@ sheet.addEventListener('submit', (e) => {
 });
 sheet.addEventListener('input', (e) => {
   if (e.target.id === 'cpf') e.target.value = formatCpf(e.target.value);
+  if (e.target.id === 'fRot') S.favRot = e.target.value;
   if (['tel', 'pTel', 'pEmTel'].includes(e.target.id)) e.target.value = formatTel(e.target.value);
 });
 sheet.addEventListener('change', (e) => {

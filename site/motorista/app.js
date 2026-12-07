@@ -5,6 +5,7 @@ import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, 
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
 import { rota } from '../shared/geo.js';
+import { rotaPassos, fmtDist, fmtMin, sobreRota, kmRestante, falar } from '../shared/nav.js';
 import { iniciarAudio, tocarChamada, pararChamada, estadoAudio, emMudo, alternarMudo } from '../shared/som.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro } from '../shared/map.js';
 
@@ -22,9 +23,13 @@ const DOCS = [
 const S = {
   tela: 'boot', aba: 'login', uid: null, perfil: null, privado: null, mot: null, docs: null,
   online: false, pos: null, pedidos: [], corrida: null, passageiro: null,
+  nav: null, navBusy: false, navFalhou: false, navTentou: 0, seguir: true,
   rotaPts: null, tok: 0, estrelas: 0, dispensados: new Set(), vistos: new Set(), erroCodigo: '', ganhosHoje: 0, historico: [], arquivos: {},
 };
 const mp = criarMapa($('#map'));
+if (mp) mp.m.on('dragstart', () => { if (S.nav && S.seguir) { S.seguir = false; const b = $('#bSeguir'); if (b) b.classList.remove('on'); } });
+const voz = () => { try { return localStorage.getItem('rj-voz') !== '0'; } catch (e) { return true; } };
+const falarSe = (t) => { if (voz()) falar(t); };
 let canal = null, canalMeu = null, poll = null, watchId = null, ultimoEnvio = 0, iniciando = false;
 const msgErro = (e) => (e && e.message) || 'Algo deu errado. Tente de novo.';
 const primeiroNome = () => ((S.perfil && S.perfil.nome) || '').split(' ')[0] || '';
@@ -56,7 +61,11 @@ const TELAS = {
     full: true,
     html: () => `<h1>Complete seu cadastro</h1><p class="hint">Precisamos conferir seus dados antes de liberar corridas. Leva uns minutos.</p>
       <form id="fOnb" novalidate>
-        <h4>Veículo</h4>
+        <h4>Ajustes do app</h4>
+    <div class="opc"><span>Voz na navegação<small>Fala as curvas e o destino</small></span><button class="tgl ${voz() ? 'on' : ''}" data-act="voz" aria-label="alternar"></button></div>
+    <div class="opc"><span>Som de nova corrida<small>Toca enquanto houver pedido esperando</small></span><button class="tgl ${emMudo() ? '' : 'on'}" data-act="mudo" aria-label="alternar"></button></div>
+    <div class="opc"><span>Mapa escuro<small>Melhor para dirigir à noite</small></span><button class="tgl ${mp && mp.escuro() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
+    <h4>Veículo</h4>
         <label class="field"><span>Modelo (ex: Onix)</span><input id="vModelo"></label>
         <label class="field"><span>Cor</span><input id="vCor"></label>
         <label class="field"><span>Ano</span><input id="vAno" inputmode="numeric" maxlength="4"></label>
@@ -147,6 +156,83 @@ function navLink(lat, lng) {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 }
 
+/** Navegação dentro do app: caixa de tempo/distância + botões. O link do Google Maps só aparece se a rota não carregar. */
+function navPainel(lat, lng) {
+  return `<div class="navinfo" id="navInfo">${infoNav()}</div>
+    <div class="navbtns"><button data-act="voz" class="${voz() ? 'on' : ''}">🔊 Voz</button><button id="bSeguir" data-act="centralizar" class="${S.seguir ? 'on' : ''}">◎ Seguir</button></div>
+    ${S.navFalhou ? `<a class="linkbtn" href="${navLink(lat, lng)}" target="_blank" rel="noopener">Sem rota no app agora. Abrir no Google Maps ↗</a>` : ''}`;
+}
+function infoNav() {
+  const c = S.corrida, n = S.nav;
+  if (!c || !n || n.key !== c.status || !S.pos) return S.navFalhou ? '<span>Não consegui montar a rota agora.</span>' : '<span>Calculando a rota…</span>';
+  const sr = sobreRota(S.pos, n.pts);
+  const km = kmRestante(S.pos, n.pts, sr.idx);
+  const min = Math.max(1, Math.round(n.min * km / Math.max(n.km, 0.1)));
+  return `<span><b>${fmtMin(min)}</b> · ${fmtDist(km * 1000)}</span><span>${c.status === 'aceita' ? 'até o embarque' : 'até o destino'}</span>`;
+}
+
+const navAtivo = () => !!S.corrida && S.tela === 'corrida' && ['aceita', 'em_andamento'].includes(S.corrida.status);
+/** Desenha a faixa de manobra no topo e a caixa de tempo (sem refazer a tela inteira). */
+function pintarNav() {
+  let el = $('#navbar');
+  const c = S.corrida, n = S.nav;
+  const on = navAtivo() && n && n.key === c.status && S.pos;
+  document.body.classList.toggle('navegando', !!on);
+  const info = $('#navInfo'); if (info) info.innerHTML = infoNav();
+  if (!on) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'navbar'; el.className = 'navbar'; document.body.appendChild(el); }
+  el.hidden = false;
+  const p = n.passos[n.idx];
+  const dist = p ? hav(S.pos, p.loc) * 1000 : 0;
+  const fim = n.idx >= n.passos.length - 1;
+  el.innerHTML = fim && dist < 40
+    ? '<span class="seta">🏁</span><div><b>Você chegou</b></div>'
+    : `<span class="seta">${esc(p ? p.seta : '⬆')}</span><div><span class="dist">${fmtDist(dist)}</span><b>${esc(p ? p.txt : 'Siga em frente')}</b></div>`;
+}
+async function carregarNav() {
+  const c = S.corrida;
+  if (!c || !S.pos || S.navBusy) return;
+  const key = c.status;
+  const alvo = key === 'aceita' ? [c.origem_lat, c.origem_lng] : [c.destino_lat, c.destino_lng];
+  S.navBusy = true;
+  const velho = S.nav && S.nav.key === key ? S.nav : null;
+  try {
+    const r = await rotaPassos(S.pos, alvo);
+    if (!S.corrida || S.corrida.id !== c.id || S.corrida.status !== key) return;
+    if (!r) {
+      S.navTentou = Date.now();
+      if (!S.navFalhou) { S.navFalhou = true; if (S.tela === 'corrida') render(); }
+      return;
+    }
+    r.passos.forEach((p) => { p.ri = sobreRota(p.loc, r.pts).idx; });
+    S.nav = { key, pts: r.pts, passos: r.passos, idx: 0, km: r.km, min: r.min, t: Date.now(), avisos: new Set(), zoomed: velho ? velho.zoomed : false };
+    if (!velho) falarSe(key === 'aceita' ? 'Navegação iniciada. Siga até o embarque.' : 'Navegação iniciada. Siga até o destino.');
+    if (S.navFalhou) { S.navFalhou = false; if (S.tela === 'corrida') render(); }
+    atualizarNav(); desenhar();
+  } finally { S.navBusy = false; }
+}
+/** A cada posição do GPS: avança as manobras, avisa por voz e refaz a rota se o motorista saiu dela. */
+function atualizarNav() {
+  if (!navAtivo()) { if (S.nav) S.nav = null; pintarNav(); return; }
+  if (!S.pos) return;
+  const c = S.corrida, n = S.nav;
+  if (!n || n.key !== c.status) {
+    if (!S.navBusy && Date.now() - S.navTentou > 15000) carregarNav();
+    pintarNav();
+    return;
+  }
+  const sr = sobreRota(S.pos, n.pts);
+  while (n.idx < n.passos.length - 1 && (hav(S.pos, n.passos[n.idx].loc) < 0.03 || n.passos[n.idx].ri < sr.idx - 2)) n.idx++;
+  const p = n.passos[n.idx];
+  const dist = p ? hav(S.pos, p.loc) * 1000 : 0;
+  if (p) {
+    if (dist < 260 && dist >= 60 && !n.avisos.has(n.idx + 'a')) { n.avisos.add(n.idx + 'a'); falarSe(`Em ${fmtDist(dist)}, ${p.txt}`); }
+    else if (dist < 60 && !n.avisos.has(n.idx + 'b')) { n.avisos.add(n.idx + 'b'); n.avisos.add(n.idx + 'a'); falarSe(p.txt); }
+  }
+  if (sr.dist > 70 && Date.now() - n.t > 8000 && !S.navBusy) { n.t = Date.now(); carregarNav(); }
+  pintarNav();
+}
+
 function htmlCorrida() {
   const c = S.corrida;
   const p = S.passageiro;
@@ -154,7 +240,7 @@ function htmlCorrida() {
   const valor = `<p class="hint">Valor travado ${brl(c.preco)} · ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}.</p>`;
   if (c.status === 'aceita') {
     return `${quem}<h2>Vá até o embarque</h2>${valor}
-      <a class="btn teal" href="${navLink(c.origem_lat, c.origem_lng)}" target="_blank" rel="noopener">Abrir no GPS</a>
+      ${navPainel(c.origem_lat, c.origem_lng)}
       <button class="btn" data-act="cheguei">Cheguei no embarque</button>
       <button class="ghostbtn" data-act="desistir">Desistir da corrida</button>`;
   }
@@ -168,7 +254,7 @@ function htmlCorrida() {
   }
   if (c.status === 'em_andamento') {
     return `${quem}<h2>Corrida em andamento</h2>${valor}
-      <a class="btn teal" href="${navLink(c.destino_lat, c.destino_lng)}" target="_blank" rel="noopener">Abrir no GPS</a>
+      ${navPainel(c.destino_lat, c.destino_lng)}
       <button class="btn" data-act="finalizar">Finalizar corrida</button>`;
   }
   if (c.status === 'finalizada') {
@@ -211,9 +297,16 @@ function desenhar() {
     const o = [c.origem_lat, c.origem_lng], d = [c.destino_lat, c.destino_lng];
     ponto(mp, o);
     pinoDestino(mp, d, c.destino_nome);
-    linha(mp, S.rotaPts || [o, d]);
+    const nav = S.nav && S.nav.key === c.status ? S.nav : null;
+    if (nav) {
+      if (c.status === 'aceita') linha(mp, S.rotaPts || [o, d], { tracejada: true, opacidade: 0.5 });
+      linha(mp, nav.pts);
+    } else linha(mp, S.rotaPts || [o, d]);
     if (S.pos) moverCarro(mp, S.pos);
-    enquadrar(mp, S.pos ? [S.pos, o, d] : [o, d], { chave: `r|${c.id}|${c.status}` });
+    if (nav && S.seguir && S.pos) {
+      if (!nav.zoomed) { mp.m.setView(S.pos, 17); nav.zoomed = true; }
+      else mp.m.panTo(S.pos, { animate: true, duration: 0.8 });
+    } else enquadrar(mp, S.pos ? [S.pos, o, d] : [o, d], { chave: `r|${c.id}|${c.status}` });
   } else {
     if (S.pos) { moverCarro(mp, S.pos); enquadrar(mp, [S.pos], { chave: 'p|' + (S.online ? 1 : 0) }); }
     else { removerCarro(mp); enquadrar(mp, [CENTER], { chave: 'centro' }); }
@@ -230,6 +323,7 @@ function render() {
   sheet.innerHTML = t.html();
   desenhar();
   atualizarSom();
+  atualizarNav();
 }
 function ir(t) { S.tela = t; render(); }
 
@@ -249,6 +343,9 @@ async function acao(a, d) {
     case 'perfil-voltar': voltarDoPerfil(); break;
     case 'online': iniciarAudio(); alternarOnline(); break;
     case 'mudo': iniciarAudio(); alternarMudo(); render(); break;
+    case 'voz': try { localStorage.setItem('rj-voz', voz() ? '0' : '1'); } catch (e) { /* sem armazenamento */ } if (voz()) falar('Voz ligada'); else try { window.speechSynthesis.cancel(); } catch (e) { /* sem voz */ } render(); break;
+    case 'centralizar': S.seguir = true; if (S.nav) S.nav.zoomed = false; render(); break;
+    case 'escuro': if (mp) mp.setEscuro(!mp.escuro()); render(); break;
     case 'dispensar': S.dispensados.add(d.id); S.pedidos = S.pedidos.filter((c) => c.id !== d.id); render(); break;
     case 'aceitar': iniciarAudio(); pararChamada(); aceitar(d.id); break;
     case 'cheguei': await rpcCorrida('motorista_chegou'); break;
@@ -307,6 +404,7 @@ function iniciarGps() {
         sb.from('motoristas').update({ lat: S.pos[0], lng: S.pos[1], loc_atualizada_em: new Date().toISOString() }).eq('id', S.uid).then(() => {});
       }
       if (S.tela === 'corrida' || S.tela === 'painel') desenhar();
+      if (S.tela === 'corrida') atualizarNav();
     },
     () => {}, { enableHighAccuracy: true, maximumAge: 4000 });
 }
@@ -344,7 +442,7 @@ function pararPedidos() {
   if (poll) { clearInterval(poll); poll = null; }
 }
 function pararTudo() {
-  pararGps(); pararPedidos();
+  pararGps(); pararPedidos(); S.nav = null; pintarNav();
   if (canalMeu) { sb.removeChannel(canalMeu); canalMeu = null; }
 }
 
@@ -596,8 +694,9 @@ async function iniciarSessao(forcar = false) {
     S.online = !!mot.online;
     await carregarGanhos();
     await carregarCorridaAtiva();
+    if (S.online || S.corrida) iniciarGps();   // com corrida em andamento o GPS também precisa ligar (navegação)
     if (S.corrida) return;
-    if (S.online) { iniciarGps(); assinarPedidos(); await carregarPedidos(); }
+    if (S.online) { assinarPedidos(); await carregarPedidos(); }
     ir('painel');
   } finally {
     iniciando = false;

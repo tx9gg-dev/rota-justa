@@ -204,6 +204,56 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   console.log('ok 7: modo silencioso não toca');
 }
 
+// 8. passageiro: motoristas online, Ajustes, lugar favorito, preferência de carros
+{
+  const { p, erros } = await pagina({ mockFrota: 'sim' });
+  await p.goto(base + '/');
+  await p.waitForSelector('#chipOn .chip-on');
+  assert.match(await texto(p, '#chipOn'), /2 motoristas online/);
+  await p.click('[data-act=ajustes]');
+  await p.waitForSelector('#fRot');
+  assert.match(await texto(p, '#sheet'), /Lugares favoritos/);
+  await p.fill('#fRot', 'Casa');
+  await p.click('[data-act=fav-embarque]');
+  await p.waitForFunction(() => document.querySelector('#sheet').textContent.includes('Casa'));
+  assert.match(await texto(p, '#sheet'), /🏠 Casa/);
+  await p.click('[data-act=p-carros]');
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('rj-pref')).carros), false);
+  await p.click('[data-act=ajustes-voltar]');
+  await p.waitForSelector('.hirow');
+  assert.equal(await p.locator('#chipOn .chip-on').count(), 0);
+  assert.deepEqual(erros, []);
+  console.log('ok 8: motoristas online, Ajustes, favoritos e preferências');
+}
+
+// 9. passageiro com motorista a caminho: tempo de chegada
+{
+  const { p, erros } = await pagina({ mockCorrida: 'aceita', mockMot: 'aprovado' });
+  await p.route('**/router.project-osrm.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [{ distance: 1800, duration: 420, geometry: { coordinates: [[-51.65, -23.61], [-51.64, -23.6]] }, legs: [{ steps: [] }] }] }) }));
+  await p.goto(base + '/');
+  await p.waitForSelector('#etaBox .eta strong');
+  assert.match(await texto(p, '#etaBox'), /7 min.*Chega até você.*1,8 km/);
+  assert.deepEqual(erros, []);
+  console.log('ok 9: passageiro vê o tempo até o motorista chegar');
+}
+
+// 10. motorista: navegação dentro do app (sem abrir o Google Maps)
+{
+  const { p, erros } = await pagina({ mockRole: 'motorista', mockMot: 'aprovado', mockOnline: 'sim', mockCorrida: 'aceita' });
+  const passo = (tipo, mod, nome, loc) => ({ distance: 900, name: nome, maneuver: { type: tipo, modifier: mod, location: loc } });
+  await p.route('**/router.project-osrm.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [{ distance: 1800, duration: 420, geometry: { coordinates: [[-51.65, -23.61], [-51.645, -23.605], [-51.64, -23.6]] }, legs: [{ steps: [passo('depart', undefined, 'Rua A', [-51.65, -23.61]), passo('turn', 'left', 'Rua B', [-51.645, -23.605]), passo('arrive', undefined, '', [-51.64, -23.6])] }] }] }) }));
+  await p.context().grantPermissions(['geolocation']);
+  await p.context().setGeolocation({ latitude: -23.61, longitude: -51.65 });
+  await p.goto(base + '/motorista/');
+  await p.waitForSelector('#navbar:not([hidden])', { timeout: 8000 });
+  const t = await texto(p, '#navbar');
+  assert.match(t, /esquerda/i);
+  assert.match(await texto(p, '#navInfo'), /min.*até o embarque/);
+  assert.equal(await p.locator('a[href*="google.com/maps"]').count(), 0, 'não deveria mandar para o Google Maps');
+  assert.deepEqual(erros, []);
+  console.log('ok 10: motorista navega dentro do app');
+}
+
 await b.close();
 srv.close();
 rmSync(tmp, { recursive: true, force: true });
