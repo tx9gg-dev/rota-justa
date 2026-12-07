@@ -147,3 +147,19 @@ input[type=color]{height:44px;padding:3px;border-radius:12px;width:100%;border:1
 
 /* Rota Justa v5 — animação, localização e componentes de navegação */
 .carico{width:30px;height:30px;will-change:transform}.carico svg{width:30px;height:30px;display:block;overflow:visible}.carico.vizinho{opacity:.95}.voce,.pulso{position:relative;width:22px;height:22px}.voce b,.pulso b{position:absolute;inset:3px;border-radius:50%;background:#2F7BFF;border:3px solid #fff;box-shadow:0 1px 6px #0006}.voce i,.pulso i{position:absolute;inset:0;border-radius:50%;background:#2F7BFF44;animation:rj-pulse 2s infinite}.pulso{width:40px;height:40px}.pulso b{inset:13px;background:var(--coral)}.pulso i{border:2px solid var(--coral);background:transparent}@keyframes rj-pulse{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.5);opacity:0}}@media(prefers-reduced-motion:reduce){.voce i,.pulso i{animation:none;opacity:.5}}
+
+/* Favoritos do passageiro */
+.fav-box{margin:12px 0;padding:12px;background:#F4FAF8;border:1px solid var(--line);border-radius:16px}
+.fav-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--teal)}
+.fav-head small,.fav-box>.hint{font-size:11px;color:var(--muted)}
+.fav-list{display:flex;flex-direction:column;margin-top:5px}
+.fav-item{display:flex;align-items:center;border-top:1px solid var(--line);gap:6px}
+.fav-use{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:10px 2px}
+.fav-use i{font-style:normal;width:34px;height:34px;display:grid;place-items:center;background:#fff;border-radius:11px;flex:none}
+.fav-use span{min-width:0}.fav-use b,.fav-use small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav-use b{font-size:13px}.fav-use small{font-size:11px;color:var(--muted)}
+.fav-del{width:32px;height:32px;border-radius:10px;color:#B4422F;font-size:22px;flex:none}
+.fav-save{margin:4px 0 10px;padding:10px 12px;border-radius:14px;background:#F4FAF8;border:1px solid var(--line)}
+.fav-save>small{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}
+.fav-save>div{display:flex;gap:6px;flex-wrap:wrap}
+.fav-save button{padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--teal);font-weight:650;font-size:12px}

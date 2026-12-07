@@ -141,3 +141,12 @@ Leia `docs/SEGURANCA.md`: lá está o que já foi feito e o que você precisa li
 - CPF, telefone, CNH e documentos ficam em tabelas separadas, visíveis só ao dono e ao admin. O parceiro da corrida vê nome, foto, nota e o carro.
 - O **preço, o código de 4 dígitos e quem pode aceitar, iniciar ou finalizar** são decididos no servidor (funções SQL). O navegador não consegue burlar.
 - Ninguém muda o próprio papel, CPF, status de aprovação ou nota.
+
+
+### v5.1 — Favoritos conectados ao passageiro
+
+- A tela inicial do passageiro lista os endereços favoritos salvos.
+- Na confirmação da corrida, é possível salvar o destino como Casa, Trabalho ou outro favorito nomeado.
+- Favoritos podem ser selecionados como destino e excluídos.
+- Quando a tabela/RPC da migração ainda não estiver disponível, o módulo usa armazenamento local por usuário; após aplicar `supabase/v5.sql`, os favoritos passam a sincronizar pela conta.
+- Teste adicional: `node tests/favoritos.mjs`.

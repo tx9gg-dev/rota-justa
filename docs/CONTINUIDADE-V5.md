@@ -24,3 +24,19 @@
 4. Rodar testes Playwright após instalar dependências e validar manualmente em Android/iOS.
 5. Aplicar `supabase/v5.sql` no Supabase e executar `tests/seguranca-v5.sql` quando a migração de segurança estiver disponível.
 6. Validar rotas com provedor externo, limites de uso, fallback offline e termos de uso dos tiles.
+
+
+## Atualização v5.1 — integração da interface de favoritos
+
+Concluída a ligação de `site/shared/favoritos.js` à tela do passageiro (`site/passageiro/app.js`):
+- carrega favoritos ao iniciar sessão;
+- exibe Casa/Trabalho/outros na tela inicial;
+- permite escolher um favorito como destino;
+- permite salvar o destino da tela de confirmação como Casa, Trabalho ou favorito nomeado;
+- permite excluir favoritos com confirmação;
+- identifica quando o armazenamento está em modo local.
+
+Estilos adicionados em `site/shared/style.css`; versão do app atualizada para `v5.1`.
+Teste `tests/favoritos.mjs` cobre fallback local, substituição de Casa, limite de oito favoritos adicionais e exclusão.
+
+**Atenção:** a sincronização em nuvem depende de a migração `supabase/v5.sql` ter sido executada no projeto Supabase correto e de a aplicação publicada conter este ZIP. O fallback local não sincroniza entre aparelhos.

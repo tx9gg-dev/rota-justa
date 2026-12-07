@@ -7,6 +7,7 @@ import { iniciarAudio, aviso } from '../shared/som.js';
 import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
 import { carregarConfig, configLocal } from '../shared/tema.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado } from '../shared/map.js';
+import { carregar as carregarFavoritos, salvar as salvarFavorito, apagar as apagarFavorito, ICONE as ICONE_FAVORITO } from '../shared/favoritos.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
@@ -20,6 +21,7 @@ const S = {
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
   estrelas: 0, sos: false, historico: [], recibo: null, tok: 0,
+  favoritos: [], favoritosLocal: false, favoritosErro: false,
 };
 const mp = criarMapa($('#map'), aoClicarMapa);
 let canal = null, canalMot = null, poll = null, iniciando = false;
@@ -105,6 +107,7 @@ const TELAS = {
       </div>
       ${S.destino.semNumero ? '<div class="note">Esse endereço não tem o número exato no mapa. Ajuste o ponto pra o motorista chegar na porta certa.</div>' : ''}
       <button class="ghostbtn" style="margin:0 0 8px" data-act="ajustar-ponto">📍 Ajustar ponto no mapa</button>
+      <div class="fav-save"><small>Salvar este destino para usar depois</small><div><button data-act="salvar-fav" data-v="casa">🏠 Casa</button><button data-act="salvar-fav" data-v="trabalho">💼 Trabalho</button><button data-act="salvar-fav" data-v="outro">⭐ Favorito</button></div></div>
       <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
       <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
       <div class="conta">${linhasConta(o)}</div>
@@ -177,10 +180,53 @@ function abaEmbarque() {
 function abaDestino() {
   return `<div class="cur"><i class="dot"></i><span><small>Saindo de</small><b>${esc(S.origem.nome)}</b></span><button class="linkbtn" style="margin:0" data-act="aba2" data-v="embarque">alterar</button></div>
     <div class="ai"><input id="qDest" placeholder="Para onde? Rua, mercado, farmácia, praça…" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
+    ${htmlFavoritos()}
     ${listaLugares(S.bDest, 'pick-dest', true)}
     <button class="ghostbtn" data-act="marcar-destino">🗺 Escolher no mapa</button>
     <button class="linkbtn" data-act="precos">Ver preços por cidade</button>`;
 }
+function htmlFavoritos() {
+  const itens = S.favoritos || [];
+  if (!itens.length) return '<div class="fav-box"><b>Seus lugares salvos</b><p class="hint">Salve Casa, Trabalho ou outros endereços para chamar corridas mais rápido.</p></div>';
+  return `<section class="fav-box"><div class="fav-head"><b>Seus lugares salvos</b>${S.favoritosLocal ? '<small>salvos neste aparelho</small>' : ''}</div>
+    <div class="fav-list">${itens.map((f) => `<div class="fav-item"><button class="fav-use" data-act="usar-fav" data-id="${esc(f.id)}"><i>${ICONE_FAVORITO[f.tipo] || '⭐'}</i><span><b>${esc(f.rotulo || f.nome)}</b><small>${esc(f.nome)}</small></span></button><button class="fav-del" data-act="apagar-fav" data-id="${esc(f.id)}" aria-label="Excluir ${esc(f.rotulo || f.nome)}">×</button></div>`).join('')}</div></section>`;
+}
+
+async function atualizarFavoritos() {
+  if (!S.uid || !sb) return;
+  const r = await carregarFavoritos(sb, S.uid);
+  S.favoritos = r.lista || [];
+  S.favoritosLocal = !!r.local;
+  S.favoritosErro = !!r.erro;
+}
+
+async function gravarFavorito(tipo) {
+  if (!S.destino || !S.uid) return toast('Escolha um destino primeiro.');
+  let rotulo = tipo === 'casa' ? 'Casa' : tipo === 'trabalho' ? 'Trabalho' : (window.prompt('Nome deste favorito (ex.: Academia):', 'Favorito') || '').trim();
+  if (tipo === 'outro' && !rotulo) return;
+  const r = await salvarFavorito(sb, S.uid, { tipo, rotulo, nome: S.destino.nome, lat: S.destino.lat, lng: S.destino.lng, cidade: S.destino.cidade || null }, S.favoritosLocal);
+  if (!r.ok) return toast(r.msg || 'Não foi possível salvar o endereço.');
+  await atualizarFavoritos();
+  toast(r.local ? 'Endereço salvo neste aparelho.' : 'Endereço salvo na sua conta.');
+  if (S.tela === 'confirmar') render();
+}
+
+async function usarFavorito(id) {
+  const f = S.favoritos.find((x) => String(x.id) === String(id));
+  if (!f) return toast('Favorito não encontrado. Atualize a tela.');
+  S.cidade = f.cidade ? { cidade: f.cidade, lat: f.lat, lng: f.lng } : null;
+  escolherDestino({ nome: f.nome, lat: +f.lat, lng: +f.lng, cidade: f.cidade || null });
+}
+
+async function removerFavorito(id) {
+  if (!confirm('Excluir este endereço salvo?')) return;
+  const r = await apagarFavorito(sb, S.uid, id, S.favoritosLocal);
+  if (!r.ok) return toast(r.msg || 'Não foi possível excluir.');
+  await atualizarFavoritos();
+  render();
+  toast('Endereço excluído.');
+}
+
 /** Lista de resultados com número (o mesmo número aparece no pino do mapa). */
 function listaLugares(b, act, comPreco = false) {
   const msg = b.msg ? `<p class="hint">${esc(b.msg)}</p>` : '';
@@ -459,6 +505,9 @@ async function acao(a, d) {
     case 'pick-outro': { const r = S.bOutro.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: null, semNumero: r.semNumero }); break; }
     case 'voltar-destino': S.rotaPts = null; S.aba2 = 'destino'; ir('home'); break;
     case 'ajustar-ponto': S.cidade = S.cidade || { cidade: S.destino.cidade || CIDADE_BASE, lat: S.destino.lat, lng: S.destino.lng }; ir('mapa-destino'); break;
+    case 'salvar-fav': await gravarFavorito(d.v); break;
+    case 'usar-fav': await usarFavorito(d.id); break;
+    case 'apagar-fav': await removerFavorito(d.id); break;
 
     // confirmação
     case 'pay': S.pay = d.v; render(); break;
@@ -706,7 +755,7 @@ async function fazerCadastro() {
 /* ------------------------------------------------------------------ início */
 function resetar() {
   pararAssinaturas();
-  Object.assign(S, { uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], origem: { ...ORIGEM_PADRAO } });
+  Object.assign(S, { uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], favoritos: [], favoritosLocal: false, favoritosErro: false, origem: { ...ORIGEM_PADRAO } });
 }
 
 async function iniciarSessao() {
@@ -724,6 +773,7 @@ async function iniciarSessao() {
       return toast('Esta conta é de motorista. Use o app do motorista.');
     }
     S.perfil = perfil;
+    await atualizarFavoritos();
     const [{ data: tar }, { data: priv }, { data: ativas }] = await Promise.all([
       sb.from('tarifas_cidades').select('*').eq('ativa', true),
       sb.from('dados_privados').select('*').eq('id', S.uid).maybeSingle(),
