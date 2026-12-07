@@ -1,0 +1,26 @@
+# Rota Justa — continuidade v5
+
+## Implementado nesta revisão
+- `site/shared/animar.js`: animação interpolada de marcadores com suavização e cancelamento do quadro anterior.
+- `site/shared/nav.js`: distância Haversine, rumo, preparação da rota, projeção, distância restante e ETA estimado.
+- `site/shared/prefs.js`: preferências locais com defaults seguros.
+- `site/shared/voz.js`: voz pt-BR via Web Speech API e Wake Lock opcional.
+- `site/shared/favoritos.js`: favoritos por usuário, fallback local, limite de 8 destinos extras.
+- `site/shared/map.js`: animação do carro, frota, ponto de localização, pulso, seguimento de câmera e encurtamento de linha. As telas atuais já chamavam `moverCarro`, portanto passam a animar o marcador sem alterar o fluxo de corridas.
+- `supabase/v5.sql`: tabela privada de favoritos e RPCs com validação do usuário autenticado.
+- `tests/unit-nav.mjs`: testes unitários dos cálculos de navegação.
+
+## Validação
+- `node tests/unit.mjs`: aprovado.
+- `node tests/unit-nav.mjs`: executado nesta revisão (verificar resultado final no pacote).
+- `node --check` em 22 arquivos JS: sem erros de sintaxe.
+- `tests/smoke.mjs` e `tests/admin-smoke.mjs`: não executados por falta do pacote `playwright` no ambiente.
+- A migração SQL não foi executada contra o projeto Supabase real; precisa ser aplicada pelo responsável no SQL Editor.
+
+## Pendências para próxima sessão
+1. Integrar os componentes de favoritos às telas do passageiro (atalhos Casa/Trabalho, salvar destino, listar e apagar).
+2. Integrar navegação curva-a-curva à tela do motorista: iniciar/parar navegação, instrução de próxima manobra, voz, recenter e Wake Lock.
+3. Rever atualização da posição do motorista e privacidade/consentimento para compartilhamento em tempo real.
+4. Rodar testes Playwright após instalar dependências e validar manualmente em Android/iOS.
+5. Aplicar `supabase/v5.sql` no Supabase e executar `tests/seguranca-v5.sql` quando a migração de segurança estiver disponível.
+6. Validar rotas com provedor externo, limites de uso, fallback offline e termos de uso dos tiles.

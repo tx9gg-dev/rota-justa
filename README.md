@@ -30,6 +30,12 @@ tests/               testes (preço, CPF e telas)
 
 Passageiro e motorista ficam em **pastas separadas**, cada um com a sua tela e o seu código. O que é comum (preço, CPF, mapa) fica em `shared/`.
 
+## Atualização v5 (navegação e favoritos)
+
+A versão v5 adiciona módulos gratuitos de apoio à navegação GPS no próprio app, animação interpolada dos marcadores de veículos, preferências locais, voz pt-BR quando disponível e favoritos de endereços. Para ativar a sincronização dos favoritos entre dispositivos, execute `supabase/v5.sql` no SQL Editor **depois de v4.sql**. O fallback local funciona por usuário e aparelho quando a migração ainda não foi aplicada.
+
+Os módulos de navegação calculam distância, rumo, projeção sobre a rota e distância restante; a orientação curva-a-curva depende de uma geometria de rota fornecida pelo serviço de rotas e de integração com a tela do motorista. A voz usa a síntese nativa do navegador; o bloqueio de tela depende do suporte do dispositivo.
+
 ## 1. Banco de dados (Supabase)
 
 1. Crie uma conta em supabase.com e um projeto novo (região **South America (São Paulo)**).

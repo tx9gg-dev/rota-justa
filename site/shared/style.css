@@ -144,3 +144,6 @@ input[type=color]{height:44px;padding:3px;border-radius:12px;width:100%;border:1
 .mapa-escuro{background:#1b2428!important}
 .mapa-escuro img.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
 .mapa-escuro .mapmode{background:#2a353b;color:#fff}
+
+/* Rota Justa v5 — animação, localização e componentes de navegação */
+.carico{width:30px;height:30px;will-change:transform}.carico svg{width:30px;height:30px;display:block;overflow:visible}.carico.vizinho{opacity:.95}.voce,.pulso{position:relative;width:22px;height:22px}.voce b,.pulso b{position:absolute;inset:3px;border-radius:50%;background:#2F7BFF;border:3px solid #fff;box-shadow:0 1px 6px #0006}.voce i,.pulso i{position:absolute;inset:0;border-radius:50%;background:#2F7BFF44;animation:rj-pulse 2s infinite}.pulso{width:40px;height:40px}.pulso b{inset:13px;background:var(--coral)}.pulso i{border:2px solid var(--coral);background:transparent}@keyframes rj-pulse{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.5);opacity:0}}@media(prefers-reduced-motion:reduce){.voce i,.pulso i{animation:none;opacity:.5}}

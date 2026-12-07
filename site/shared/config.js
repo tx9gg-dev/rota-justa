@@ -18,5 +18,6 @@ export const CIDADE_BASE = 'Jandaia do Sul';
 
 // Mude a data quando os termos mudarem: todo mundo precisa aceitar de novo.
 export const VERSAO_TERMOS = '2026-12-05';
+export const VERSAO_APP = 'v5.0';
 
 export const configured = !SUPABASE_URL.includes('SEU-PROJETO');
