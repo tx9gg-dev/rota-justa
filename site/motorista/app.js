@@ -1,6 +1,6 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, VERSAO_TERMOS } from '../shared/config.js';
-import { carregarConfig } from '../shared/tema.js';
+import { carregarConfig, lerModo, setModo } from '../shared/tema.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
@@ -64,7 +64,7 @@ const TELAS = {
         <h4>Ajustes do app</h4>
     <div class="opc"><span>Voz na navegação<small>Fala as curvas e o destino</small></span><button class="tgl ${voz() ? 'on' : ''}" data-act="voz" aria-label="alternar"></button></div>
     <div class="opc"><span>Som de nova corrida<small>Toca enquanto houver pedido esperando</small></span><button class="tgl ${emMudo() ? '' : 'on'}" data-act="mudo" aria-label="alternar"></button></div>
-    <div class="opc"><span>Mapa escuro<small>Melhor para dirigir à noite</small></span><button class="tgl ${mp && mp.escuro() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
+    <div class="opc"><span>Tema escuro<small>App e mapa, melhor para dirigir à noite</small></span><button class="tgl ${lerModo() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
     <h4>Veículo</h4>
         <label class="field"><span>Modelo (ex: Onix)</span><input id="vModelo"></label>
         <label class="field"><span>Cor</span><input id="vCor"></label>
@@ -345,7 +345,7 @@ async function acao(a, d) {
     case 'mudo': iniciarAudio(); alternarMudo(); render(); break;
     case 'voz': try { localStorage.setItem('rj-voz', voz() ? '0' : '1'); } catch (e) { /* sem armazenamento */ } if (voz()) falar('Voz ligada'); else try { window.speechSynthesis.cancel(); } catch (e) { /* sem voz */ } render(); break;
     case 'centralizar': S.seguir = true; if (S.nav) S.nav.zoomed = false; render(); break;
-    case 'escuro': if (mp) mp.setEscuro(!mp.escuro()); render(); break;
+    case 'escuro': if (mp) mp.setEscuro(!lerModo()); else setModo(!lerModo()); render(); break;
     case 'dispensar': S.dispensados.add(d.id); S.pedidos = S.pedidos.filter((c) => c.id !== d.id); render(); break;
     case 'aceitar': iniciarAudio(); pararChamada(); aceitar(d.id); break;
     case 'cheguei': await rpcCorrida('motorista_chegou'); break;

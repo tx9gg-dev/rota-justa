@@ -23,3 +23,8 @@
 - **Ajustes do motorista** (no perfil): voz da navegação, som de nova corrida, mapa escuro.
 - Correção: com corrida em andamento, ao reabrir o app o GPS do motorista não ligava; agora liga.
 - Banco: `supabase/v5.sql` (função `motoristas_proximos`, tabela `locais_favoritos` com RLS e limite). Testado num PostgreSQL real.
+
+## v5.1
+- Tema escuro agora vale para o **app inteiro** (telas, cartões, campos, botões), não só o mapa. Liga no 🌙 do mapa ou em Ajustes ("Tema escuro"); lembra a escolha; funciona nos apps do passageiro, motorista e demais páginas.
+- Mapa escuro com ruas bem mais visíveis (ruas, prédios, água e textos clareados em cima do estilo do OpenFreeMap).
+- `supabase/migrar-cpf.sql`: contas antigas (e-mail real) passam a entrar por CPF + mesma senha.

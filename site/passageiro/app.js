@@ -5,7 +5,7 @@ import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
 import { iniciarAudio, aviso, emMudo, alternarMudo } from '../shared/som.js';
 import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
-import { carregarConfig, configLocal } from '../shared/tema.js';
+import { carregarConfig, configLocal, lerModo, setModo } from '../shared/tema.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado, frota } from '../shared/map.js';
 import { rotaPassos, fmtMin, fmtDist } from '../shared/nav.js';
 
@@ -495,7 +495,7 @@ async function salvarFav(nome, lat, lng) {
 }
 
 function htmlAjustes() {
-  const escuro = mp ? mp.escuro() : false;
+  const escuro = lerModo();
   const tg = (on, act) => `<button class="tgl ${on ? 'on' : ''}" data-act="${act}" aria-label="alternar"></button>`;
   const favs = S.favs.length
     ? `<div class="list">${S.favs.map((x, i) => `<div class="row"><span><b>${iconeFav(x.rotulo)} ${esc(x.rotulo)}</b><small>${esc(x.nome)}</small></span><button class="linkbtn" style="margin:0" data-act="fav-del" data-i="${i}">remover</button></div>`).join('')}</div>`
@@ -513,7 +513,7 @@ function htmlAjustes() {
     <button class="ghostbtn" style="margin-top:0" data-act="fav-embarque">Usar meu embarque: ${esc(S.origem.nome)}</button>
     <button class="ghostbtn" style="margin-top:0" data-act="fav-mapa">🗺 Marcar no mapa</button>
     <div class="sec">Mapa e corrida</div>
-    <div class="opc"><span>Mapa escuro<small>Descansa a vista à noite</small></span>${tg(escuro, 'p-escuro')}</div>
+    <div class="opc"><span>Tema escuro<small>App e mapa em cores escuras</small></span>${tg(escuro, 'p-escuro')}</div>
     <div class="opc"><span>Mostrar carros online no mapa<small>Veja os motoristas perto de você</small></span>${tg(S.pref.carros, 'p-carros')}</div>
     <div class="opc"><span>Sons de aviso<small>Toca quando o motorista aceita</small></span>${tg(!emMudo(), 'p-som')}</div>
     <div class="opc" style="display:block"><span>Pagamento padrão</span><div class="seg" style="margin-top:8px">${Object.entries(PAG).map(([k, v]) => `<button class="${S.pref.pay === k ? 'on' : ''}" data-act="p-pay" data-v="${k}">${v}</button>`).join('')}</div></div>
@@ -598,7 +598,7 @@ async function acao(a, d) {
     // ajustes e favoritos
     case 'ajustes': S.bFav = { msg: '', itens: [] }; ir('ajustes'); break;
     case 'ajustes-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : 'home'); break;
-    case 'p-escuro': if (mp) mp.setEscuro(!mp.escuro()); render(); break;
+    case 'p-escuro': if (mp) mp.setEscuro(!lerModo()); else setModo(!lerModo()); render(); break;
     case 'p-carros': S.pref.carros = !S.pref.carros; salvarPref(); render(); break;
     case 'p-som': alternarMudo(); render(); break;
     case 'p-pay': S.pref.pay = d.v; S.pay = d.v; salvarPref(); render(); break;

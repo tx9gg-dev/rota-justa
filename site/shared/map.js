@@ -1,3 +1,4 @@
+import { lerModo, setModo } from './tema.js';
 import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER } from './config.js';
 
 const L = window.L;
@@ -28,8 +29,24 @@ function vetorial() {
   return _vet;
 }
 
-const lerEscuro = () => { try { return localStorage.getItem('rj-mapa') === 'escuro'; } catch (e) { return false; } };
-const gravarEscuro = (v) => { try { localStorage.setItem('rj-mapa', v ? 'escuro' : 'claro'); } catch (e) { /* ignora */ } };
+/** O estilo escuro do OpenFreeMap deixa as ruas quase invisíveis: aqui clareamos ruas, textos e fundo. */
+function clarearEscuro(g) {
+  try {
+    const rua = (id) => (/motorway|trunk|primary/.test(id) ? '#c3cfd5' : /secondary|tertiary/.test(id) ? '#a4b4bc' : '#8497a1');
+    for (const l of g.getStyle().layers) {
+      const id = l.id || '', sl = l['source-layer'] || '';
+      try {
+        if (l.type === 'background') g.setPaintProperty(id, 'background-color', '#27323a');
+        else if (l.type === 'line' && sl === 'transportation' && !/rail|ferry|aerial|ski|cable/.test(id)) {
+          g.setPaintProperty(id, 'line-color', /casing|outline/.test(id) ? '#1a2227' : rua(id));
+        } else if (l.type === 'fill' && sl === 'building') g.setPaintProperty(id, 'fill-color', '#34424b');
+        else if (l.type === 'fill' && sl === 'water') g.setPaintProperty(id, 'fill-color', '#1a3946');
+        else if (l.type === 'fill' && /landcover|landuse|park/.test(sl + id)) g.setPaintProperty(id, 'fill-color', '#2d3b38');
+        else if (l.type === 'symbol') { g.setPaintProperty(id, 'text-color', '#e1e8eb'); g.setPaintProperty(id, 'text-halo-color', '#1b2327'); g.setPaintProperty(id, 'text-halo-width', 1.4); }
+      } catch (e) { /* camada sem essa propriedade */ }
+    }
+  } catch (e) { /* estilo ainda não carregou */ }
+}
 
 export function criarMapa(el, onClick) {
   if (!L) {
@@ -39,7 +56,7 @@ export function criarMapa(el, onClick) {
   const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
   // Mapa de imagens aparece na hora; o vetorial (estilo Google Maps) entra por cima quando carregar.
   const base = L.tileLayer(TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
-  let escuro = lerEscuro();
+  let escuro = lerModo();
   const estilo = () => (escuro ? MAP_STYLE_ESCURO : MAP_STYLE);
   let gl = null;
   const el2 = m.getContainer();
@@ -49,16 +66,17 @@ export function criarMapa(el, onClick) {
     gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
     const g = gl.getMaplibreMap && gl.getMaplibreMap();
     const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
+    if (g) { g.on('style.load', () => { if (escuro) clarearEscuro(g); }); if (escuro && g.isStyleLoaded()) clarearEscuro(g); }
     if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
   });
   // Botão claro/escuro (lembra a escolha neste aparelho)
   let botao = null;
   const aplicarEscuro = (v) => {
-    escuro = !!v; gravarEscuro(escuro);
+    escuro = !!v; setModo(escuro);
     if (botao) { botao.textContent = escuro ? '☀️' : '🌙'; botao.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); }
     el2.classList.toggle('mapa-escuro', escuro);
     const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
-    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
+    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }   // 'style.load' reaplica o clareamento
   };
   const Botao = L.Control.extend({
     onAdd() {

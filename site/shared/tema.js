@@ -32,14 +32,27 @@ export function coresDe(cfg = {}) {
 
 export function aplicarTema(cfg = {}, alvo = document.documentElement) {
   const c = coresDe(cfg);
-  for (const k of ['teal', 'teal2', 'mint', 'coral', 'coral2', 'sand', 'line', 'ink', 'muted']) alvo.style.setProperty('--' + k, c[k]);
+  const esc = lerModo();
+  // no modo escuro, mint/sand/line/ink/muted vêm do CSS (data-modo=escuro); a cor da marca continua a do tema
+  for (const k of ['teal', 'teal2', 'coral', 'coral2']) alvo.style.setProperty('--' + k, c[k]);
+  for (const k of ['mint', 'sand', 'line', 'ink', 'muted']) { if (esc) alvo.style.removeProperty('--' + k); else alvo.style.setProperty('--' + k, c[k]); }
+  if (esc) alvo.style.setProperty('--tx', misturar(c.teal, '#ffffff', 0.6)); else alvo.style.removeProperty('--tx');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', c.teal);
+  if (meta) meta.setAttribute('content', esc ? '#12181b' : c.teal);
   if (cfg.nome) {
     document.querySelectorAll('.brandchip').forEach((e) => { e.textContent = cfg.nome; });
     if (document.title.startsWith('Rota Justa')) document.title = document.title.replace('Rota Justa', cfg.nome);
   }
 }
+
+/* modo claro/escuro do app inteiro (a mesma chave do botão do mapa) */
+export function lerModo() { try { return localStorage.getItem('rj-mapa') === 'escuro'; } catch (e) { return false; } }
+export function setModo(v) {
+  try { localStorage.setItem('rj-mapa', v ? 'escuro' : 'claro'); } catch (e) { /* ignora */ }
+  document.documentElement.dataset.modo = v ? 'escuro' : 'claro';
+  aplicarTema(configLocal());
+}
+document.documentElement.dataset.modo = lerModo() ? 'escuro' : 'claro';
 
 export function configLocal() {
   try { return JSON.parse(localStorage.getItem(CACHE) || '{}'); } catch (e) { return {}; }
