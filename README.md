@@ -5,7 +5,7 @@
 Depois de enviar os arquivos novos ao GitHub, rode **uma vez** no Supabase (SQL Editor) o arquivo `supabase/v2.sql`.
 Ele cria: o cadastro sem e-mail (`cadastrar_conta`), a tabela de ajustes (`config_app`), a redefinição de senha pelo admin e as métricas por cidade.
 
-- **Endereços:** passageiro em `/` (a tela inicial). Motorista em `/motorista/` (sem link público, passe só para quem for dirigir). Admin em `/admin/`.
+- **Endereços:** passageiro em `/` (a tela inicial). Motorista em `/motorista/` (sem link público, passe só para quem for dirigir). Admin em `/tx9ggadmin/`.
 - **Login:** CPF + senha, sem e-mail. Quem esquecer a senha fala com você; no admin, aba **Usuários**, toque em **Redefinir senha**.
 - **Ajustes:** no admin, aba **Ajustes**: tema de cores, cores próprias, nome do app, WhatsApp de suporte e aviso na tela do passageiro.
 - **Logo e compartilhamento:** arquivos em `site/icons/`. A imagem do WhatsApp usa o endereço `https://rota-justa.pages.dev`; se você trocar de domínio, troque esse endereço nas linhas `og:` e `twitter:` dos `index.html`.
@@ -16,12 +16,12 @@ Aplicativo de corridas para Jandaia do Sul (PR) e região. Começa como **site**
 
 ```
 site/
-  index.html         escolha: passageiro ou motorista
+  index.html         app do passageiro (raiz do site)
   passageiro/        app do passageiro (cadastro e login por CPF, cidade -> rua, corrida)
   motorista/         app do motorista (cadastro, documentos, cláusulas, corridas)
   shared/            código usado pelos dois (preço, CPF, mapa, busca de endereço)
   termos/            termos e cláusulas em HTML (gerados de docs/)
-  admin/             painel do administrador (aprovar motoristas, corridas, tarifas)
+  tx9ggadmin/        painel do administrador (aprovar motoristas, corridas, tarifas)
   senha/             “esqueci minha senha”
 supabase/schema.sql  banco de dados, segurança (RLS) e funções
 docs/                cláusulas do motorista, termos do passageiro, privacidade (editáveis)
@@ -56,6 +56,13 @@ update public.motoristas set status = 'aprovado', aprovado_em = now() where plac
 ```
 
 **Ajustar tarifas:** Table Editor > `tarifas_cidades`. Cada cidade tem `base` (cobre até `raio_km` do centro) e `km_extra` (cobrado por km acima do raio). Os valores que vêm prontos são exemplos.
+
+**Ordem dos arquivos SQL** (cada um em New query > Run; todos podem rodar de novo sem estragar nada): `schema.sql`, `admin.sql`, `v3.sql`, `v4.sql`. Se você já rodou o `schema.sql` antes, rode só `v3.sql` e `v4.sql`.
+- `v3.sql`: **preço automático**. Dentro da cidade o preço é R$ 8 + R$ 2,00 por km (mínimo R$ 12). O servidor ajusta sozinho por noite, fim de semana à noite, chuva e quantidade de pedidos, sempre dentro do **teto** (padrão +20%) e do desconto máximo (padrão −8%) que você define em Ajustes. O passageiro vê o motivo e só paga o que viu.
+- `v4.sql`: **segurança** (veja `docs/SEGURANCA.md`, que também diz o que você precisa ligar no Supabase e na Cloudflare).
+- `clima.sql` (opcional): chuva automática pelo Open-Meteo, a cada 10 minutos.
+
+**O painel de administração fica em `/tx9ggadmin/`** (não aparece em buscas). Para virar admin, crie a conta pelo site e rode o comando abaixo no SQL Editor. Depois ative o código do celular (`docs/SEGURANCA.md`).
 
 ## 2. GitHub
 
@@ -100,7 +107,7 @@ Quando o site estiver estável, ele vira app com **Capacitor** (empacota o mesmo
 - [ ] Conferir com a **prefeitura de Jandaia do Sul** se há lei municipal sobre transporte por aplicativo e se a plataforma precisa de credenciamento. Abrir o **CNPJ**.
 - [ ] Trocar o servidor de **mapa** (`MAP_STYLE` e `TILE_URL`) por MapTiler ou Mapbox com chave própria. O da Esri e o da OpenStreetMap servem só para testar (o CARTO gratuito parou de funcionar sem chave).
 - [ ] Trocar a **busca de endereço e rotas** (Nominatim, Photon, OSRM públicos) por um serviço pago, chamado por uma Edge Function do Supabase. Os públicos limitam o uso.
-- [ ] Colocar o **login por CPF** atrás de uma Edge Function com limite de tentativas (`email_por_cpf` hoje revela se um CPF tem conta).
+- [ ] Seguir **todo** o `docs/SEGURANCA.md` (desligar signup aberto, código do admin, Cloudflare Access no painel, 2º fator nas contas).
 - [ ] Ligar a **confirmação de e-mail** e configurar um remetente de e-mail próprio no Supabase.
 - [ ] Conferir o nome **Rota Justa** no **INPI** (busca de marcas, classes de transporte e tecnologia), no **registro.br** (domínio) e nas lojas de aplicativos. Só assim você sabe se está livre.
 - [ ] Escolher e documentar o **modelo de receita** (cláusula 8 do motorista).
@@ -120,6 +127,9 @@ NODE_PATH=$(npm root -g) node tests/smoke.mjs           # telas, com Supabase fa
 Esses testes **não** falam com um Supabase de verdade. O primeiro teste de ponta a ponta com o banco real precisa ser feito por você depois do passo 1.
 
 ## Segurança em resumo
+
+Leia `docs/SEGURANCA.md`: lá está o que já foi feito e o que você precisa ligar (Supabase, Cloudflare, GitHub).
+
 
 - Cada tabela tem RLS ligado. A chave `anon` no site só alcança o que as políticas permitem.
 - CPF, telefone, CNH e documentos ficam em tabelas separadas, visíveis só ao dono e ao admin. O parceiro da corrida vê nome, foto, nota e o carro.

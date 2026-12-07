@@ -4,6 +4,11 @@
 import { CENTER } from './config.js';
 import { hav } from './pricing.js';
 
+// Bairro: no OpenStreetMap de cidades pequenas, um único bairro ("suburb") costuma cobrir a cidade inteira
+// e aparecia em todo endereço (ex.: tudo "Vila Operária"). Por isso só usamos o campo mais fino
+// (neighbourhood/quarter) e, na falta dele, mostramos só a cidade.
+const bairroOsm = (a) => a.neighbourhood || a.quarter || '';
+
 const NOM = 'https://nominatim.openstreetmap.org';
 const PHOTON = 'https://photon.komoot.io/api/';
 
@@ -20,7 +25,7 @@ function deNominatim(arr, q) {
     const via = a.road || a.pedestrian || '';
     const cidade = a.city || a.town || a.village || a.municipality || '';
     const nome = via ? via + (a.house_number ? ', ' + a.house_number : '') : (o.display_name || '').split(', ')[0];
-    const sub = [a.suburb || a.neighbourhood || a.city_district, cidade].filter(Boolean).join(' · ');
+    const sub = [bairroOsm(a), cidade].filter(Boolean).join(' · ');
     return { nome, sub, lat: +o.lat, lng: +o.lon, semNumero: temNumero && !!via && !a.house_number };
   });
 }
@@ -31,7 +36,7 @@ function dePhoton(j, q) {
     const via = o.street || o.name || q;
     return {
       nome: via + (o.housenumber ? ', ' + o.housenumber : ''),
-      sub: [o.district || o.locality, o.city || o.county, o.state].filter(Boolean).join(' · '),
+      sub: [o.locality, o.city || o.county, o.state].filter(Boolean).join(' · '),
       lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
       semNumero: temNumero && !o.housenumber,
     };
@@ -70,7 +75,7 @@ export async function reverso(lat, lng) {
     const o = await getJson(`${NOM}/reverse?format=json&zoom=18&addressdetails=1&accept-language=pt-BR&lat=${lat}&lon=${lng}`);
     const a = o.address || {};
     if (!a.road) return null;
-    return a.road + (a.house_number ? ', ' + a.house_number : '') + (a.suburb ? ' · ' + a.suburb : '');
+    return a.road + (a.house_number ? ', ' + a.house_number : '') + (bairroOsm(a) ? ' · ' + bairroOsm(a) : '');
   } catch (e) {
     return null;
   }
@@ -112,7 +117,7 @@ function lugarNominatim(o) {
   const ehVia = ['highway', 'place', 'boundary'].includes(o.class);
   const nomeLugar = !ehVia && o.name ? o.name : '';
   const nome = nomeLugar || (via ? via + num : (o.display_name || '').split(', ')[0]);
-  const sub = [nomeLugar && via ? via + num : '', a.suburb || a.neighbourhood || a.city_district, cidade].filter(Boolean).join(' · ');
+  const sub = [nomeLugar && via ? via + num : '', bairroOsm(a), cidade].filter(Boolean).join(' · ');
   return { nome, sub, tipo: nomeLugar ? tipoDe(o.type) : '', cidade, lat: +o.lat, lng: +o.lon, semNumero: !nomeLugar && !!via && !a.house_number };
 }
 function lugarPhoton(f) {
@@ -121,7 +126,7 @@ function lugarPhoton(f) {
   const num = o.housenumber ? ', ' + o.housenumber : '';
   const poi = o.name && !['highway', 'place', 'boundary'].includes(o.osm_key);
   const nome = poi ? o.name : (via ? via + num : o.name || '');
-  const sub = [poi && via ? via + num : '', o.district || o.locality, o.city || o.county].filter(Boolean).join(' · ');
+  const sub = [poi && via ? via + num : '', o.locality, o.city || o.county].filter(Boolean).join(' · ');
   return { nome, sub, tipo: poi ? tipoDe(o.osm_value) : '', cidade: o.city || o.county || '', lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], semNumero: !poi && !!via && !o.housenumber };
 }
 

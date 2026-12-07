@@ -295,59 +295,7 @@ create policy codigos_select on public.corrida_codigos for select to authenticat
   using (exists (select 1 from corridas c where c.id = corrida_id and c.passageiro_id = auth.uid()) or public.is_admin());
 
 -- ---------- funções da corrida (o servidor decide preço, código e quem pode o quê) ----------
-create or replace function public.criar_corrida(
-  p_origem_nome text, p_origem_lat double precision, p_origem_lng double precision,
-  p_destino_nome text, p_destino_lat double precision, p_destino_lng double precision,
-  p_cidade_destino text, p_pagamento text, p_dividida boolean
-) returns uuid language plpgsql security definer set search_path = public as $$
-declare
-  v_role app_role; v_km numeric; v_preco numeric; v_det jsonb; t tarifas_cidades%rowtype;
-  v_kmc numeric; v_extra numeric; v_id uuid; v_tem_tarifa boolean;
-begin
-  select role into v_role from profiles where id = auth.uid();
-  if v_role is null or v_role not in ('passageiro', 'admin') then raise exception 'Somente passageiros podem chamar corridas'; end if;
-  if exists (select 1 from corridas where passageiro_id = auth.uid() and status in ('buscando', 'aceita', 'chegou', 'em_andamento')) then
-    raise exception 'Você já tem uma corrida em andamento';
-  end if;
-  if p_pagamento not in ('pix', 'debito', 'credito', 'dinheiro') then raise exception 'Forma de pagamento inválida'; end if;
-  if p_origem_lat not between -35 and 6 or p_destino_lat not between -35 and 6
-     or p_origem_lng not between -75 and -30 or p_destino_lng not between -75 and -30 then
-    raise exception 'Local fora do Brasil';
-  end if;
-
-  v_km := public.haversine_km(p_origem_lat, p_origem_lng, p_destino_lat, p_destino_lng) * 1.3;
-  select * into t from tarifas_cidades where cidade = p_cidade_destino and ativa;
-  v_tem_tarifa := found;
-  if v_tem_tarifa then
-    v_kmc := public.haversine_km(t.lat, t.lng, p_destino_lat, p_destino_lng) * 1.3;
-    v_extra := greatest(0, v_kmc - t.raio_km);
-    v_preco := round(t.base + v_extra * t.km_extra);
-    v_det := jsonb_build_object('tipo', 'cidade', 'cidade', t.cidade, 'base', t.base, 'raio_km', t.raio_km,
-      'km_do_centro', round(v_kmc, 1), 'km_extra', round(v_extra, 1), 'valor_km_extra', t.km_extra,
-      'valor_extra', round(v_extra * t.km_extra, 2));
-  elsif v_km <= 20 then
-    v_preco := greatest(8, round(6 + 2.5 * v_km));
-    v_det := jsonb_build_object('tipo', 'local', 'km', round(v_km, 1));
-  else
-    v_preco := round(8 + 1.9 * v_km);
-    v_det := jsonb_build_object('tipo', 'outro', 'km', round(v_km, 1));
-  end if;
-
-  if p_dividida and (v_tem_tarifa or v_km > 15) then
-    v_preco := round(v_preco * 0.65);
-    v_det := v_det || jsonb_build_object('dividida', true);
-  else
-    p_dividida := false;
-  end if;
-
-  insert into corridas (passageiro_id, origem_nome, origem_lat, origem_lng, destino_nome, destino_lat, destino_lng,
-                        cidade_destino, distancia_km, preco, preco_detalhe, pagamento, dividida)
-  values (auth.uid(), left(p_origem_nome, 200), p_origem_lat, p_origem_lng, left(p_destino_nome, 200), p_destino_lat, p_destino_lng,
-          t.cidade, round(v_km, 1), v_preco, v_det, p_pagamento, p_dividida)
-  returning id into v_id;
-  insert into corrida_codigos (corrida_id, codigo) values (v_id, lpad(floor(random() * 10000)::int::text, 4, '0'));
-  return v_id;
-end $$;
+-- criar_corrida (com o preço automático) está em v3.sql. Rode v3.sql e v4.sql depois deste arquivo e do admin.sql.
 
 create or replace function public.aceitar_corrida(p_id uuid) returns boolean
 language plpgsql security definer set search_path = public as $$

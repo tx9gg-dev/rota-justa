@@ -1,0 +1,15 @@
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$; do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$; do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$; do $$ begin create role supabase_auth_admin nologin; exception when duplicate_object then null; end $$;
+create schema auth; create schema extensions; create extension pgcrypto schema extensions;
+grant usage on schema auth, extensions to anon, authenticated, supabase_auth_admin;
+create table auth.users (instance_id uuid, id uuid primary key, aud text, role text, email text unique, encrypted_password text, email_confirmed_at timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb, created_at timestamptz, updated_at timestamptz, confirmation_token text, email_change text, email_change_token_new text, recovery_token text);
+create table auth.sessions (id uuid default gen_random_uuid(), user_id uuid);
+create table auth.identities (id uuid, user_id uuid, provider_id text, identity_data jsonb, provider text, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid default gen_random_uuid() primary key, bucket_id text, name text, owner uuid);
+alter table storage.objects enable row level security;
+create function storage.foldername(n text) returns text[] language sql as $$ select string_to_array(n,'/') $$;
+grant usage on schema storage to anon, authenticated; grant select, insert, update on storage.objects to anon, authenticated;
+create publication supabase_realtime;

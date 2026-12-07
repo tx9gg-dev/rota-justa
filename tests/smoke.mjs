@@ -17,11 +17,15 @@ const cfg = join(tmp, 'shared', 'config.js');
 writeFileSync(cfg, readFileSync(cfg, 'utf8').replace('https://SEU-PROJETO.supabase.co', 'https://teste.supabase.co'));
 const mock = readFileSync(join(aqui, 'mock-supabase.js'), 'utf8');
 
+const cabecalhos = {};
+readFileSync(join(aqui, '..', 'site', '_headers'), 'utf8').split('\n\n')[0].split('\n').slice(1).forEach((l) => { const i = l.indexOf(':'); if (i > 0) cabecalhos[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
+delete cabecalhos['Strict-Transport-Security']; delete cabecalhos['Cross-Origin-Resource-Policy'];
+cabecalhos['Content-Security-Policy'] = cabecalhos['Content-Security-Policy'].replace('; upgrade-insecure-requests', '');
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const srv = createServer((req, res) => {
   let p = req.url.split('?')[0];
   if (p.endsWith('/')) p += 'index.html';
-  try { res.writeHead(200, { 'content-type': tipos[extname(p)] || 'text/plain' }); res.end(readFileSync(join(tmp, p))); }
+  try { res.writeHead(200, { ...cabecalhos, 'content-type': tipos[extname(p)] || 'text/plain' }); res.end(readFileSync(join(tmp, p))); }
   catch { res.writeHead(404); res.end('x'); }
 }).listen(0);
 const base = `http://localhost:${srv.address().port}`;
@@ -32,6 +36,7 @@ async function pagina(flags = {}) {
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(e.message));
+  p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) erros.push('CSP: ' + m.text()); });
   await p.addInitScript((f) => Object.entries(f).forEach(([k, v]) => localStorage.setItem(k, v)), flags);
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
   await p.route('**/cdnjs.cloudflare.com/**', (r) => r.abort());
@@ -57,15 +62,16 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   await p.click('[data-v=cadastro]');
   assert.equal(await p.locator('#email').count(), 0, 'cadastro não pede e-mail');
   await p.fill('#nome', 'Tiago Silva'); await p.fill('#cpf', '11111111111');
-  await p.fill('#tel', '43999998888'); await p.fill('#senha', '123456');
+  await p.fill('#tel', '43999998888'); await p.fill('#senha', 'Senha#Forte9');
   await p.check('#aceite'); await p.click('#bEnviar');
   assert.match(await texto(p, '#erro'), /CPF inválido/);
-  await p.fill('#cpf', '52998224725');
+  await p.fill('#cpf', '52998224725'); await p.fill('#senha', '1234567'); await p.click('#bEnviar');
+  assert.match(await texto(p, '#erro'), /8 caracteres/); await p.fill('#senha', 'Senha#Forte9');
   assert.equal(await p.inputValue('#cpf'), '529.982.247-25');
   await p.click('#bEnviar');
   await p.waitForFunction(() => (window.__rpc || []).some((r) => r.nome === 'cadastrar_conta'));
   const rpc = await p.evaluate(() => window.__rpc.find((r) => r.nome === 'cadastrar_conta').args);
-  assert.equal(rpc.p_cpf, '52998224725'); assert.equal(rpc.p_role, 'passageiro'); assert.equal(rpc.p_senha, '123456');
+  assert.equal(rpc.p_cpf, '52998224725'); assert.equal(rpc.p_role, 'passageiro'); assert.equal(rpc.p_senha, 'Senha#Forte9');
   assert.deepEqual(erros, []);
   console.log('ok 1: login por CPF, cadastro sem e-mail e validação de CPF');
 }

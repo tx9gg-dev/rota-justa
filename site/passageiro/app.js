@@ -2,7 +2,7 @@ import { sb, configured } from '../shared/supabase.js';
 import { CENTER, CIDADE_BASE, VERSAO_TERMOS } from '../shared/config.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
-import { TARIFAS_PADRAO, calcularPreco, hav } from '../shared/pricing.js';
+import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
 import { iniciarAudio, aviso } from '../shared/som.js';
 import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
 import { carregarConfig, configLocal } from '../shared/tema.js';
@@ -61,7 +61,7 @@ const TELAS = {
       <p class="hint">O preço é fechado antes de você chamar. A tarifa cobre até o raio indicado, a partir do centro da cidade. Depois disso soma-se o valor por km extra.</p>
       <table class="tabela"><tr><th>Cidade</th><th>Tarifa</th><th>Até</th><th>Km extra</th></tr>
       ${Object.values(S.tarifas).sort((a, b) => a.base - b.base).map((t) => `<tr><td><b>${esc(t.cidade)}</b></td><td>${brl(t.base)}</td><td>${km1(t.raio_km)} km</td><td>${brl(t.km_extra)}</td></tr>`).join('')}</table>
-      <div class="note" style="background:var(--mint);color:var(--ink)">Dentro de ${esc(CIDADE_BASE)} e em destinos sem tarifa própria, o preço é pela distância (a partir de ${brl(8)}).</div>`,
+      <div class="note" style="background:var(--mint);color:var(--ink)">Dentro de ${esc(CIDADE_BASE)} e em destinos sem tarifa própria, o preço é pela distância (R$ ${String(localCfg().base).replace('.', ',')} até ${String(localCfg().franquia).replace('.', ',')} km, depois ${brl(localCfg().km)} por km).</div>`,
   },
 
   embarque: {
@@ -128,10 +128,35 @@ const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 /** Descobre se o lugar está numa cidade com tarifa própria (pelo nome da cidade ou por estar perto do centro dela). */
 function cidadeTarifa(r) {
   const c = normN(r.cidade);
-  if (c) { const k = Object.keys(S.tarifas).find((n) => normN(n) === c); if (k) return k; }
+  if (c) {
+    const k = Object.keys(S.tarifas).find((n) => normN(n) === c);
+    if (k) return k;
+    return null; // o endereço diz que é outra cidade (ex.: Jandaia do Sul): preço local, por distância
+  }
+  // sem nome de cidade (ponto marcado no mapa): vale a cidade de centro mais próximo,
+  // e a cidade base (Jandaia do Sul) também concorre, para não cair na cidade vizinha por engano.
+  const daBase = hav(CENTER, [r.lat, r.lng]);
   let melhor = null, dist = Infinity;
   for (const t of Object.values(S.tarifas)) { const d = hav([t.lat, t.lng], [r.lat, r.lng]); if (d < dist) { dist = d; melhor = t; } }
-  return melhor && dist <= melhor.raio_km + 4 ? melhor.cidade : null;
+  if (!melhor || daBase <= dist) return null;
+  return dist <= melhor.raio_km + 4 ? melhor.cidade : null;
+}
+/** Preço da corrida dentro da cidade: vem do banco (Admin > Ajustes); o padrão é R$ 12 até 1,5 km + R$ 2,50/km. */
+const localCfg = () => {
+  const c = S.cfg || {};
+  return { base: Number(c.local_base) || LOCAL.base, franquia: c.local_franquia_km != null ? Number(c.local_franquia_km) : LOCAL.franquia, km: Number(c.local_km) || LOCAL.km };
+};
+const pctAgora = () => (S.ajuste && Number(S.ajuste.pct)) || 0;
+/** Pergunta ao servidor o ajuste de agora (noite, festa, chuva, demanda). Se mudar, o preço na tela é refeito. */
+async function atualizarAjuste() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.rpc('ajuste_agora');
+    if (error || !data || typeof data !== 'object') return;
+    const mudou = !S.ajuste || S.ajuste.pct !== data.pct;
+    S.ajuste = data;
+    if (mudou && S.destino && S.tela === 'confirmar') { orcar(); render(); }
+  } catch (e) { /* sem ajuste: vale o preço base */ }
 }
 
 function htmlHome() {
@@ -161,7 +186,7 @@ function listaLugares(b, act, comPreco = false) {
   const msg = b.msg ? `<p class="hint">${esc(b.msg)}</p>` : '';
   if (!b.itens.length) return msg;
   return `${msg}<div class="list">${b.itens.map((r, i) => {
-    const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: tarifaDe(cidadeTarifa(r)) }).preco)}</em>` : '';
+    const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: tarifaDe(cidadeTarifa(r)), ajustePct: pctAgora(), local: localCfg() }).preco)}</em>` : '';
     const sub = [r.tipo ? `<span class="tipo">${esc(r.tipo)}</span>` : '', esc(r.sub), r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · ');
     return `<button class="row lugar" data-act="${act}" data-i="${i}"><span class="num">${i + 1}</span><span><b>${esc(r.nome)}</b><small>${sub}</small></span>${preco}</button>`;
   }).join('')}</div>`;
@@ -172,7 +197,7 @@ function blocoBusca(b, act, comPreco = false) {
   if (!b.itens.length) return msg;
   const t = comPreco && S.cidade ? tarifaDe(S.cidade.cidade) : null;
   return `${msg}<div class="list">${b.itens.map((r, i) => {
-    const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: t }).preco)}</em>` : '';
+    const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: t, ajustePct: pctAgora(), local: localCfg() }).preco)}</em>` : '';
     return `<button class="row" data-act="${act}" data-i="${i}"><span><b>${esc(r.nome)}</b><small>${esc([r.sub, r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · '))}</small></span>${preco}</button>`;
   }).join('')}</div>`;
 }
@@ -185,7 +210,14 @@ function linhasConta(o) {
     if (d.km_extra > 0) l.push(`<div><span>${km1(d.km_extra)} km além do raio × ${brl(d.valor_km_extra)}</span><span>${brl(Math.round(d.base + d.valor_extra) - d.base)}</span></div>`);
     else l.push(`<div><span>Destino a ${km1(d.km_do_centro)} km do centro</span><span>sem adicional</span></div>`);
   } else {
-    l.push(`<div><span>Distância estimada ${km1(o.km)} km</span><span>${brl(o.preco)}</span></div>`);
+    const d2 = o.detalhe;
+    l.push(`<div><span>Corrida de até ${km1(d2.franquia_km)} km</span><span>${brl(d2.base)}</span></div>`);
+    if (d2.extra_km > 0) l.push(`<div><span>${km1(d2.extra_km)} km a mais × ${brl(d2.valor_km)}</span><span>${brl((d2.preco_base || o.preco) - d2.base)}</span></div>`);
+  }
+  if (o.detalhe.ajuste_pct) {
+    const mot = (S.ajuste && S.ajuste.motivos || []).map((m) => `${esc(m.txt)} ${m.pct > 0 ? '+' : ''}${m.pct}%`).join(' · ');
+    const v = o.preco - o.detalhe.preco_base;
+    l.push(`<div><span>${o.detalhe.ajuste_pct > 0 ? 'Ajuste de agora' : 'Desconto de agora'}${mot ? ` <small>(${mot})</small>` : ''}</span><span>${v > 0 ? '+' : '−'} ${brl(Math.abs(v))}</span></div>`);
   }
   if (S.dividida && o.podeDividir) l.push(`<div><span>Carro dividido (−35%)</span><span>− ${brl(o.preco - o.precoFinal)}</span></div>`);
   l.push(`<div><span>Total</span><span>${brl(o.precoFinal)}</span></div>`);
@@ -206,7 +238,7 @@ function formCadastro() {
     <label class="field"><span>Nome completo</span><input id="nome" autocomplete="name"></label>
     <label class="field"><span>CPF</span><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
     <label class="field"><span>Celular</span><input id="tel" inputmode="tel" placeholder="(43) 9 0000-0000" autocomplete="tel"></label>
-    <label class="field"><span>Senha (mínimo 6 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
+    <label class="field"><span>Senha (mínimo 8 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../termos/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Criar minha conta</button>
@@ -370,7 +402,7 @@ function escolherDestino(d) {
   carregarRota([S.origem.lat, S.origem.lng], [d.lat, d.lng]);
 }
 function orcar() {
-  S.orc = calcularPreco({ origem: S.origem, destino: S.destino, tarifa: tarifaDe(S.destino.cidade), dividida: S.dividida });
+  S.orc = calcularPreco({ origem: S.origem, destino: S.destino, tarifa: tarifaDe(S.destino.cidade), dividida: S.dividida, ajustePct: pctAgora(), local: localCfg() });
 }
 
 async function buscar(inputId, alvo, fn) {
@@ -467,14 +499,30 @@ async function chamar() {
   iniciarAudio();
   const b = $('#bChamar');
   if (b) b.disabled = true;
+  // O preço pode ter mudado desde que a tela abriu (noite, chuva, demanda). Se mudou, mostra o novo e pede para confirmar.
+  const visto = S.orc.precoFinal;
+  await atualizarAjuste(); orcar();
+  if (S.orc.precoFinal !== visto) {
+    render();
+    toast(`O preço mudou para ${brl(S.orc.precoFinal)}. Confira e toque em chamar de novo.`, 6000);
+    return;
+  }
   try {
     const { data: id, error } = await sb.rpc('criar_corrida', {
       p_origem_nome: S.origem.nome, p_origem_lat: S.origem.lat, p_origem_lng: S.origem.lng,
       p_destino_nome: S.destino.nome, p_destino_lat: S.destino.lat, p_destino_lng: S.destino.lng,
       p_cidade_destino: tarifaDe(S.destino.cidade) ? S.destino.cidade : null,
-      p_pagamento: S.pay, p_dividida: S.dividida && S.orc.podeDividir,
+      p_pagamento: S.pay, p_dividida: S.dividida && S.orc.podeDividir, p_preco_visto: S.orc.precoFinal,
     });
-    if (error) throw error;
+    if (error) {
+      if (/PRECO_MUDOU/.test(error.message || '')) {
+        await atualizarAjuste(); orcar(); render();
+        toast(`O preço mudou para ${brl(S.orc.precoFinal)}. Confira e toque em chamar de novo.`, 6000);
+        if (b) b.disabled = false;
+        return;
+      }
+      throw error;
+    }
     const { data: c, error: e2 } = await sb.from('corridas').select('*').eq('id', id).single();
     if (e2) throw e2;
     S.corrida = c; S.estrelas = 0; S.sos = false; S.mot = null; S.motPerfil = null;
@@ -628,9 +676,7 @@ async function fazerLogin() {
     let email = ident;
     if (!ident.includes('@')) {
       if (!isValidCpf(ident)) throw new Error('CPF inválido.');
-      const { data } = await sb.rpc('email_por_cpf', { p_cpf: digits(ident) });
-      if (!data) throw new Error('CPF ou senha incorretos.');
-      email = data;
+      email = digits(ident) + '@cpf.rotajusta.app';   // nada de consultar o banco: não revela se o CPF existe
     }
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
     if (error) throw new Error(msgAuth(error, 'login'));
@@ -646,11 +692,12 @@ async function fazerCadastro() {
   if (nome.split(/\s+/).length < 2 || nome.length < 5) return setErro('Informe seu nome completo.');
   if (!isValidCpf(cpf)) return setErro('CPF inválido. Confira os números.');
   if (tel.length < 10) return setErro('Informe o celular com DDD.');
-  if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.');
+  if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
   if (!$('#aceite').checked) return setErro('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.');
   const b = $('#bEnviar'); b.disabled = true; setErro('');
   const r = await sb.rpc('cadastrar_conta', { p_cpf: digits(cpf), p_senha: senha, p_nome: nome, p_telefone: tel, p_role: 'passageiro', p_termos: VERSAO_TERMOS });
   if (r.error) { setErro(msgCad(r.error)); b.disabled = false; return; }
+  if (typeof r.data === 'string' && r.data !== 'ok') { setErro(r.data); b.disabled = false; return; }
   // conta criada: entra direto (o "e-mail" interno é o CPF)
   const { error } = await sb.auth.signInWithPassword({ email: digits(cpf) + '@cpf.rotajusta.app', password: senha });
   if (error) { setErro(msgAuth(error, 'login')); b.disabled = false; }
@@ -699,7 +746,8 @@ async function iniciarSessao() {
   }
 }
 
-if (sb) carregarConfig(sb).then((c) => { S.cfg = c || {}; if (S.tela === 'home') render(); });
+if (sb) { atualizarAjuste(); setInterval(atualizarAjuste, 60000); }
+if (sb) carregarConfig(sb).then((c) => { S.cfg = c || {}; if (S.destino && S.tela === 'confirmar') orcar(); if (S.tela === 'home' || S.tela === 'confirmar') render(); });
 ouvir(sheet, acao);
 ouvir(pbtn, acao);
 sheet.addEventListener('submit', (e) => {

@@ -1,6 +1,11 @@
 // Tarifas de EXEMPLO. A fonte da verdade é a tabela tarifas_cidades no banco
 // (o servidor recalcula o preço ao criar a corrida). Este arquivo só serve de
 // pré-visualização e de plano B. As mesmas contas estão em supabase/schema.sql.
+// Corrida dentro da cidade (sem tarifa de cidade): R$ 12,00 até 1,5 km; depois soma R$ 2,50 por km.
+// Os valores de verdade vêm do banco (config_app); estes são o plano B.
+export const LOCAL = { base: 12, franquia: 1.5, km: 2.5 };
+export const LOCAL_MIN = LOCAL.base;
+export const arred10 = (x) => Math.round(x * 10) / 10;   // centavos de 10 em 10
 export const FATOR_ESTRADA = 1.3; // distância em linha reta -> distância de estrada (estimativa)
 
 export const TARIFAS_PADRAO = {
@@ -29,10 +34,9 @@ export const kmEstrada = (a, b) => hav(a, b) * FATOR_ESTRADA;
  *
  * Cidade com tarifa: preço = base (cobre até raio_km a partir do centro da cidade)
  *                    + km_extra por km que passar disso. Rua longe do centro paga mais.
- * Sem tarifa, até 20 km: corrida local = 6 + 2,50/km (mínimo 8).
- * Sem tarifa, mais de 20 km: 8 + 1,90/km.
+ * Sem tarifa: R$ 12,00 até 1,5 km e mais R$ 2,50 por km depois disso (centavos de 10 em 10).
  */
-export function calcularPreco({ origem, destino, tarifa = null, dividida = false }) {
+export function calcularPreco({ origem, destino, tarifa = null, dividida = false, ajustePct = 0, local = LOCAL }) {
   const km = kmEstrada([origem.lat, origem.lng], [destino.lat, destino.lng]);
   let preco;
   let detalhe;
@@ -46,14 +50,21 @@ export function calcularPreco({ origem, destino, tarifa = null, dividida = false
       km_do_centro: +kmCentro.toFixed(1), km_extra: +extra.toFixed(1),
       valor_km_extra: Number(tarifa.km_extra), valor_extra: +valorExtra.toFixed(2),
     };
-  } else if (km <= 20) {
-    preco = Math.max(8, Math.round(6 + 2.5 * km));
-    detalhe = { tipo: 'local', km: +km.toFixed(1) };
   } else {
-    preco = Math.round(8 + 1.9 * km);
-    detalhe = { tipo: 'outro', km: +km.toFixed(1) };
+    const L = { ...LOCAL, ...local };
+    const extra = Math.max(0, km - L.franquia);
+    preco = arred10(Number(L.base) + extra * Number(L.km));
+    detalhe = { tipo: km <= 20 ? 'local' : 'outro', km: +km.toFixed(1), base: Number(L.base), franquia_km: Number(L.franquia), extra_km: +extra.toFixed(1), valor_km: Number(L.km) };
+  }
+
+  // Preço automático (noite, festa, chuva, demanda): o servidor manda a % de agora, já com teto.
+  const pct = Number(ajustePct) || 0;
+  let base = preco;
+  if (pct !== 0) {
+    preco = tarifa ? Math.max(base * 0.85, Math.round(base * (1 + pct / 100))) : Math.max(10, arred10(base * (1 + pct / 100)));
+    detalhe.preco_base = base; detalhe.ajuste_pct = pct;
   }
   const podeDividir = !!tarifa || km > 15;
-  const precoFinal = dividida && podeDividir ? Math.round(preco * 0.65) : preco;
+  const precoFinal = dividida && podeDividir ? (tarifa ? Math.round(preco * 0.65) : arred10(preco * 0.65)) : preco;
   return { preco, precoFinal, km: +km.toFixed(1), detalhe, podeDividir };
 }

@@ -31,10 +31,37 @@ const div = calcularPreco({ origem: jandaia, destino: { lat: mar.lat, lng: mar.l
 assert.equal(div.precoFinal, Math.round(95 * 0.65));
 assert.equal(div.podeDividir, true);
 
-// Corrida curta na cidade: não divide, mínimo R$ 8
+// Corrida curta na cidade: não divide, mínimo R$ 12
 const curta = calcularPreco({ origem: jandaia, destino: { lat: -23.601, lng: -51.646 }, tarifa: null, dividida: true });
-assert.equal(curta.preco, 8);
+assert.equal(curta.preco, 12);
 assert.equal(curta.podeDividir, false);
-assert.equal(curta.precoFinal, 8);
+assert.equal(curta.precoFinal, 12);
+// 1,3 km dentro da cidade: R$ 12; com ajuste de +15% (teto padrão): R$ 13,80, abaixo dos R$ 14,29 do concorrente
+const rua = calcularPreco({ origem: { lat: -23.6030, lng: -51.6500 }, destino: { lat: -23.5990, lng: -51.6420 } });
+assert.ok(rua.km < 2 && rua.preco === 12, 'corrida curta: ' + rua.preco);
+assert.equal(calcularPreco({ origem: { lat: -23.6030, lng: -51.6500 }, destino: { lat: -23.5990, lng: -51.6420 }, ajustePct: 15 }).preco, 13.8);
+assert.equal(calcularPreco({ origem: { lat: -23.6030, lng: -51.6500 }, destino: { lat: -23.5990, lng: -51.6420 }, ajustePct: -5 }).preco, 11.4);
+// o ajuste vale também nas cidades vizinhas (Maringá centro, +10%)
+assert.equal(calcularPreco({ origem: jandaia, destino: { lat: mar.lat, lng: mar.lng }, tarifa: mar, ajustePct: 10 }).preco, 105);
+// 3,5 km de estrada: perto de R$ 15
+const media = calcularPreco({ origem: { lat: -23.60, lng: -51.65 }, destino: { lat: -23.575, lng: -51.65 } });
+// acima de 1,5 km cobra pouco a mais (R$ 2,50 por km), com centavos
+const km2 = calcularPreco({ origem: { lat: -23.60, lng: -51.65 }, destino: { lat: -23.5846, lng: -51.65 } });  // ~2,2 km de estrada
+assert.ok(km2.km > 1.5 && km2.preco > 12 && km2.preco < 15, 'logo depois da franquia: ' + km2.preco);
+assert.equal(calcularPreco({ origem: { lat: -23.60, lng: -51.65 }, destino: { lat: -23.5846, lng: -51.65 }, local: { base: 12, franquia: 1.5, km: 2.5 } }).preco, Math.round((12 + (km2.km - 1.5) * 2.5) * 10) / 10);
+console.log('3,6 km ->', media.preco, '| 2,2 km ->', km2.preco);
 
 console.log('OK: todos os testes passaram');
+
+// Endereços: o bairro "suburb" do OpenStreetMap não aparece mais (em cidade pequena ele cobria a cidade toda e saía "Vila Operária" em tudo)
+{
+  const { reverso, buscarLugares } = await import('../site/shared/geo.js');
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => (String(u).includes('/reverse')
+    ? { address: { road: 'Rua Ramiro da Silva Rocha', house_number: '66', suburb: 'Vila Operária', city: 'Jandaia do Sul' } }
+    : String(u).includes('photon') ? { features: [] }
+    : [{ lat: '-23.6', lon: '-51.64', class: 'highway', type: 'residential', display_name: 'x', address: { road: 'Rua Centro', suburb: 'Vila Operária', city: 'Jandaia do Sul' } }]) });
+  assert.equal(await reverso(-23.6, -51.64), 'Rua Ramiro da Silva Rocha, 66');
+  const r = await buscarLugares('rua centro');
+  assert.ok(!/Vila Operária/.test(JSON.stringify(r)), 'bairro suspeito não pode aparecer: ' + JSON.stringify(r));
+  console.log('OK: endereços sem o bairro repetido');
+}

@@ -50,7 +50,7 @@ async function abrir(role) {
   const erros = []; p.on('pageerror', (e) => erros.push(e.message)); p.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('novasenha1') : d.accept()));
   await p.addInitScript((r) => localStorage.setItem('role', r), role);
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
-  await p.goto(base + '/admin/'); await p.waitForTimeout(400); return { p, erros };
+  await p.goto(base + '/tx9ggadmin/'); await p.waitForTimeout(400); return { p, erros };
 }
 // 1. admin vê pendentes e aprova
 let { p, erros } = await abrir('admin');
@@ -80,7 +80,7 @@ assert.equal((await p.evaluate(() => window.__calls)).find((c) => c.t === 'tarif
 assert.deepEqual(erros, []);
 // 3. não admin é barrado
 ({ p, erros } = await abrir('passageiro'));
-assert.match(await p.textContent('#app'), /não como administrador/);
+assert.match(await p.textContent('#app'), /Não foi possível entrar/);
 assert.deepEqual(erros, []);
 console.log('OK: painel admin');
 await b.close(); srv.close(); rmSync(tmp, { recursive: true, force: true });

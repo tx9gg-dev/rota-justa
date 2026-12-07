@@ -1,4 +1,4 @@
-import { MAP_STYLE, TILE_URL, TILE_ATTR, CENTER } from './config.js';
+import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER } from './config.js';
 
 const L = window.L;
 
@@ -28,6 +28,9 @@ function vetorial() {
   return _vet;
 }
 
+const lerEscuro = () => { try { return localStorage.getItem('rj-mapa') === 'escuro'; } catch (e) { return false; } };
+const gravarEscuro = (v) => { try { localStorage.setItem('rj-mapa', v ? 'escuro' : 'claro'); } catch (e) { /* ignora */ } };
+
 export function criarMapa(el, onClick) {
   if (!L) {
     el.innerHTML = '<div class="nomap">O mapa não carregou. Verifique a internet.</div>';
@@ -36,13 +39,36 @@ export function criarMapa(el, onClick) {
   const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
   // Mapa de imagens aparece na hora; o vetorial (estilo Google Maps) entra por cima quando carregar.
   const base = L.tileLayer(TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
+  let escuro = lerEscuro();
+  const estilo = () => (escuro ? MAP_STYLE_ESCURO : MAP_STYLE);
+  let gl = null;
+  const el2 = m.getContainer();
+  el2.classList.toggle('mapa-escuro', escuro);
   vetorial().then((ok) => {
     if (!ok || !m._container || !m._container.isConnected) return;
-    const gl = L.maplibreGL({ style: MAP_STYLE, interactive: false }).addTo(m);
+    gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
     const g = gl.getMaplibreMap && gl.getMaplibreMap();
     const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
     if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
   });
+  // Botão claro/escuro (lembra a escolha neste aparelho)
+  const Botao = L.Control.extend({
+    onAdd() {
+      const b = L.DomUtil.create('button', 'mapmode');
+      b.type = 'button';
+      const atualizar = () => { b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); };
+      atualizar();
+      L.DomEvent.disableClickPropagation(b);
+      b.onclick = () => {
+        escuro = !escuro; gravarEscuro(escuro); atualizar();
+        el2.classList.toggle('mapa-escuro', escuro);
+        const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
+        if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
+      };
+      return b;
+    },
+  });
+  new Botao({ position: 'topright' }).addTo(m);
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution(TILE_ATTR).addTo(m);
   const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '' };
   if (onClick) m.on('click', (e) => onClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));

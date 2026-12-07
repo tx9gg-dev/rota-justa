@@ -65,7 +65,7 @@ export function createClient() {
         };
         return { data: 'c1', error: null };
       }
-      if (nome === 'email_por_cpf') return { data: 'tiago@teste.com', error: null };
+      if (nome === 'ajuste_agora') return { data: { pct: 0, motivos: [], teto: 20 }, error: null };
       return { data: true, error: null };
     },
     channel: () => canal,

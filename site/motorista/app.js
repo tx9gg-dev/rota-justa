@@ -109,7 +109,7 @@ function formCadastro() {
     <label class="field"><span>Nome completo</span><input id="nome" autocomplete="name"></label>
     <label class="field"><span>CPF</span><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
     <label class="field"><span>Celular</span><input id="tel" inputmode="tel" placeholder="(43) 9 0000-0000" autocomplete="tel"></label>
-    <label class="field"><span>Senha (mínimo 6 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
+    <label class="field"><span>Senha (mínimo 8 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../termos/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. As cláusulas do motorista vêm no próximo passo.</span></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Criar minha conta</button>
@@ -545,9 +545,7 @@ async function fazerLogin() {
     let email = ident;
     if (!ident.includes('@')) {
       if (!isValidCpf(ident)) throw new Error('CPF inválido.');
-      const { data } = await sb.rpc('email_por_cpf', { p_cpf: digits(ident) });
-      if (!data) throw new Error('CPF ou senha incorretos.');
-      email = data;
+      email = digits(ident) + '@cpf.rotajusta.app';   // nada de consultar o banco: não revela se o CPF existe
     }
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
     if (error) throw new Error(msgAuth(error, 'login'));
@@ -560,11 +558,12 @@ async function fazerCadastro() {
   if (nome.split(/\s+/).length < 2 || nome.length < 5) return setErro('Informe seu nome completo.');
   if (!isValidCpf(cpf)) return setErro('CPF inválido. Confira os números.');
   if (tel.length < 10) return setErro('Informe o celular com DDD.');
-  if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.');
+  if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
   if (!$('#aceite').checked) return setErro('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.');
   const b = $('#bEnviar'); b.disabled = true; setErro('');
   const r = await sb.rpc('cadastrar_conta', { p_cpf: digits(cpf), p_senha: senha, p_nome: nome, p_telefone: tel, p_role: 'motorista', p_termos: VERSAO_TERMOS });
   if (r.error) { setErro(msgCad(r.error)); b.disabled = false; return; }
+  if (typeof r.data === 'string' && r.data !== 'ok') { setErro(r.data); b.disabled = false; return; }
   // conta criada: entra direto (o "e-mail" interno é o CPF)
   const { error } = await sb.auth.signInWithPassword({ email: digits(cpf) + '@cpf.rotajusta.app', password: senha });
   if (error) { setErro(msgAuth(error, 'login')); b.disabled = false; }
