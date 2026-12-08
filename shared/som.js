@@ -1,0 +1,93 @@
+import { pref } from './prefs.js';
+// Sons gerados no próprio navegador (sem arquivo de áudio).
+// O navegador só libera som depois que a pessoa toca na tela uma vez; por isso
+// qualquer toque já "destrava" o áudio (veja o final deste arquivo).
+let ctx = null;
+let timer = null;
+let tocando = false;
+
+export function iniciarAudio() {
+  try {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export const estadoAudio = () => (ctx ? ctx.state : 'sem-audio');
+
+export function emMudo() {
+  try { return localStorage.getItem('rj_mudo') === '1'; } catch (e) { return false; }
+}
+export function alternarMudo() {
+  const novo = !emMudo();
+  try { localStorage.setItem('rj_mudo', novo ? '1' : '0'); } catch (e) { /* sem armazenamento */ }
+  if (novo) pararChamada();
+  return novo;
+}
+
+// uma nota (ou duas juntas), com subida e descida suaves para não estalar
+function nota(freqs, t0, dur, vol = 0.25) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+  g.gain.setValueAtTime(vol, t0 + dur - 0.05);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  g.connect(ctx.destination);
+  freqs.forEach((f) => {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f;
+    o.connect(g);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  });
+}
+
+const vibrar = (padrao) => { try { if (pref('vibrar') && navigator.vibrate) navigator.vibrate(padrao); } catch (e) { /* ignora */ } };
+
+// toque de telefone: dois toques de 0,4 s, a cada 3 s
+function ciclo() {
+  if (!ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime + 0.05;
+  nota([440, 480], t, 0.4);
+  nota([440, 480], t + 0.6, 0.4);
+  vibrar([400, 200, 400]);
+}
+
+/** Começa a tocar e repete até chamar pararChamada(). Pode chamar várias vezes. */
+export function tocarChamada() {
+  if (tocando) return;
+  tocando = true;
+  iniciarAudio();
+  ciclo();
+  timer = setInterval(ciclo, 3000);
+}
+
+export function pararChamada() {
+  tocando = false;
+  if (timer) { clearInterval(timer); timer = null; }
+  vibrar(0);
+}
+
+export const chamadaTocando = () => tocando;
+
+/** Aviso curto (duas notas subindo): "o motorista aceitou", "o motorista chegou". */
+export function aviso() {
+  if (!pref('som') || emMudo() || !iniciarAudio() || ctx.state !== 'running') return;
+  const t = ctx.currentTime + 0.03;
+  nota([880], t, 0.18, 0.2);
+  nota([1175], t + 0.2, 0.28, 0.2);
+  vibrar([150, 80, 150]);
+}
+
+// Qualquer toque na tela libera o áudio do navegador.
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => iniciarAudio(), { passive: true });
+}
