@@ -1,5 +1,7 @@
-import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER } from './config.js';
+import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER, GOOGLE_MAPS_KEY, MAPA_PROVEDOR } from './config.js';
 import { CarroAnimado } from './animar.js';
+import { escuroAgora, definirAparencia } from './tema.js';
+import { usaGoogle, criarSessao, urlTiles, buscarCopyright } from './mapa-google.js';
 
 const L = window.L;
 
@@ -29,8 +31,8 @@ function vetorial() {
   return _vet;
 }
 
-const lerEscuro = () => { try { return localStorage.getItem('rj-mapa') === 'escuro'; } catch (e) { return false; } };
-const gravarEscuro = (v) => { try { localStorage.setItem('rj-mapa', v ? 'escuro' : 'claro'); } catch (e) { /* ignora */ } };
+/** Qual mapa está valendo (para o teste e para a tela de configurações): 'google' ou 'osm'. */
+export const provedorAtual = () => document.documentElement.dataset.mapa || 'osm';
 
 export function criarMapa(el, onClick) {
   if (!L) {
@@ -38,38 +40,87 @@ export function criarMapa(el, onClick) {
     return null;
   }
   const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
-  // Mapa de imagens aparece na hora; o vetorial (estilo Google Maps) entra por cima quando carregar.
-  const base = L.tileLayer(TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
-  let escuro = lerEscuro();
-  const estilo = () => (escuro ? MAP_STYLE_ESCURO : MAP_STYLE);
-  let gl = null;
   const el2 = m.getContainer();
+  let escuro = escuroAgora();
   el2.classList.toggle('mapa-escuro', escuro);
-  vetorial().then((ok) => {
-    if (!ok || !m._container || !m._container.isConnected) return;
-    gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
-    const g = gl.getMaplibreMap && gl.getMaplibreMap();
-    const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
-    if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
-  });
-  // Botão claro/escuro (lembra a escolha neste aparelho)
+  let base = null, gl = null, camadaG = null, atribG = null, sessaoG = null, usandoGoogle = false;
+  const estilo = () => (escuro ? MAP_STYLE_ESCURO : MAP_STYLE);
+
+  /* ---- mapa padrão: imagens do OpenStreetMap na hora; o vetorial (estilo Google Maps) entra por cima quando carregar ---- */
+  function ligarOsm() {
+    usandoGoogle = false; document.documentElement.dataset.mapa = 'osm';
+    if (camadaG) { try { m.removeLayer(camadaG); } catch (e) {} camadaG = null; }
+    if (atribG) { atribG.remove(); atribG = null; }
+    if (!base) base = L.tileLayer(TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
+    vetorial().then((ok) => {
+      if (!ok || usandoGoogle || gl || !m._container || !m._container.isConnected) return;
+      gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
+      const g = gl.getMaplibreMap && gl.getMaplibreMap();
+      const trocar = () => { try { if (base) m.removeLayer(base); base = null; } catch (e) {} };
+      if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
+    });
+  }
+
+  /* ---- mapa do Google (só com chave): tiles de ruas pela Map Tiles API. Qualquer falha volta para o padrão. ---- */
+  function voltarOsm(motivo) {
+    console.warn('Mapa do Google desligado, voltando ao mapa padrão:', motivo);
+    document.documentElement.dataset.mapaMotivo = String(motivo || '');
+    ligarOsm();
+  }
+  async function ligarGoogle() {
+    try {
+      const sessao = await criarSessao(GOOGLE_MAPS_KEY, { escuro });
+      if (escuro !== escuroAgora()) return;     // a aparência mudou enquanto esperava: a troca seguinte cuida disso
+      sessaoG = sessao.session;
+      const velha = camadaG;
+      camadaG = L.tileLayer(urlTiles(sessaoG, GOOGLE_MAPS_KEY), { maxZoom: 19, detectRetina: false, className: 'tiles-google' }).addTo(m);
+      let erros = 0;
+      camadaG.on('tileerror', () => { if (++erros === 6 && usandoGoogle) voltarOsm('os tiles do Google não carregaram (cota, chave ou rede)'); });
+      camadaG.once('load', () => { if (velha) { try { m.removeLayer(velha); } catch (e) {} } });
+      if (base) { try { m.removeLayer(base); } catch (e) {} base = null; }
+      if (gl) { try { m.removeLayer(gl); } catch (e) {} gl = null; }
+      usandoGoogle = true; document.documentElement.dataset.mapa = 'google';
+      mostrarDireitos();
+    } catch (e) { voltarOsm(e.message); }
+  }
+  // O Google exige mostrar o nome "Google Maps" e o texto de direitos da área visível, sempre visíveis (não escondidos pela folha de baixo).
+  function mostrarDireitos() {
+    if (!atribG) {
+      atribG = document.createElement('div'); atribG.className = 'gattr'; atribG.textContent = 'Google Maps';
+      el2.parentElement.appendChild(atribG);
+    }
+    clearTimeout(mostrarDireitos.t);
+    mostrarDireitos.t = setTimeout(async () => {
+      if (!usandoGoogle || !sessaoG) return;
+      const b = m.getBounds();
+      const txt = await buscarCopyright(sessaoG, GOOGLE_MAPS_KEY, m.getZoom(), { north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() });
+      if (atribG) atribG.textContent = 'Google Maps' + (txt ? ' · ' + txt : '');
+    }, 600);
+  }
+  if (usaGoogle(GOOGLE_MAPS_KEY, MAPA_PROVEDOR)) { m.on('moveend', () => { if (usandoGoogle) mostrarDireitos(); }); ligarGoogle(); } else ligarOsm();
+
+  /* ---- claro/escuro: segue a aparência do app (configurações) e o botão do mapa ---- */
+  let atualizarBotao = () => {};
+  const aplicar = () => {
+    escuro = escuroAgora(); atualizarBotao();
+    el2.classList.toggle('mapa-escuro', escuro);
+    if (usandoGoogle) { ligarGoogle(); return; }
+    const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
+    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
+  };
   const Botao = L.Control.extend({
     onAdd() {
       const b = L.DomUtil.create('button', 'mapmode');
       b.type = 'button';
-      const atualizar = () => { b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); };
-      atualizar();
+      atualizarBotao = () => { b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'); };
+      atualizarBotao();
       L.DomEvent.disableClickPropagation(b);
-      b.onclick = () => {
-        escuro = !escuro; gravarEscuro(escuro); atualizar();
-        el2.classList.toggle('mapa-escuro', escuro);
-        const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
-        if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
-      };
+      b.onclick = () => definirAparencia(escuro ? 'claro' : 'escuro');   // o app inteiro troca junto com o mapa
       return b;
     },
   });
   new Botao({ position: 'topright' }).addTo(m);
+  window.addEventListener('rj-aparencia', aplicar);
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution(TILE_ATTR).addTo(m);
   const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '', frota: new Map(), rotaLinha: null, ultimoSeguir: 0 };
   if (onClick) m.on('click', (e) => onClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));
@@ -96,7 +147,7 @@ export function linha(mp, pts, { tracejada = false, cor = '#FF6B57' } = {}) {
   if (!mp || !pts || pts.length < 1) return null;
   if (pts.length < 2) return null;
   L.polyline(pts, { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', interactive: false }).addTo(mp.g);
-  mp.rotaLinha = L.polyline(pts, { color, weight: 5, lineCap: 'round', dashArray: tracejada ? '1 9' : null, interactive: false }).addTo(mp.g);
+  mp.rotaLinha = L.polyline(pts, { color: cor, weight: 5, lineCap: 'round', dashArray: tracejada ? '1 9' : null, interactive: false }).addTo(mp.g);
   return mp.rotaLinha;
 }
 export function encurtarLinha(mp, pts) { if(mp?.rotaLinha&&pts?.length>1) mp.rotaLinha.setLatLngs(pts); }

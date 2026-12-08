@@ -4,13 +4,16 @@ import { carregarConfig } from '../shared/tema.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
-import { rota } from '../shared/geo.js';
+import { rotaRuas } from '../shared/geo.js';
 import { iniciarAudio, tocarChamada, pararChamada, estadoAudio, emMudo, alternarMudo } from '../shared/som.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, seguir } from '../shared/map.js';
 import { obterRotaDetalhada, passoAtual, resumoRota } from '../shared/nav-runtime.js';
 import { projetar } from '../shared/nav.js';
 import { falar, calarVoz, manterTela } from '../shared/voz.js';
 import { lerPrefs, salvarPref } from '../shared/prefs.js';
+import { htmlAuth, campoSenha } from '../shared/auth-ui.js';
+import { IC } from '../shared/icones.js';
+import { lerAparencia, definirAparencia } from '../shared/tema.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
@@ -43,13 +46,9 @@ const TELAS = {
   },
   auth: {
     full: true,
-    html: () => {
-      const cad = S.aba === 'cadastro';
-      return `<div class="authhead">${LOGO}<h1>Motorista parceiro</h1><p>Dirija quando quiser, com preço justo e pagamento direto.</p></div>
-      <div class="tabs"><button data-act="aba" data-v="login" class="${cad ? '' : 'on'}">Entrar</button><button data-act="aba" data-v="cadastro" class="${cad ? 'on' : ''}">Criar conta</button></div>
-      ${cad ? formCadastro() : formLogin()}`;
-    },
+    html: () => htmlAuth({ papel: 'motorista', aba: S.aba, formulario: S.aba === 'cadastro' ? formCadastro() : formLogin() }),
   },
+
   confirme: {
     full: true,
     html: () => `<div class="authhead">${LOGO}<h1>Quase lá</h1><p>Enviamos um e-mail de confirmação. Confirme e volte aqui para entrar.</p></div>
@@ -102,7 +101,7 @@ const TELAS = {
 function formLogin() {
   return `<form id="fLogin" novalidate>
     <label class="field"><span>CPF</span><input id="ident" autocomplete="username" autocapitalize="none"></label>
-    <label class="field"><span>Senha</span><input id="senha" type="password" autocomplete="current-password"></label>
+    ${campoSenha('Senha', 'current-password')}
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Entrar</button>
     <a class="ghostbtn" href="../senha/">Esqueci minha senha</a>
@@ -113,7 +112,7 @@ function formCadastro() {
     <label class="field"><span>Nome completo</span><input id="nome" autocomplete="name"></label>
     <label class="field"><span>CPF</span><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
     <label class="field"><span>Celular</span><input id="tel" inputmode="tel" placeholder="(43) 9 0000-0000" autocomplete="tel"></label>
-    <label class="field"><span>Senha (mínimo 8 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
+    ${campoSenha('Senha (mínimo 8 caracteres)', 'new-password')}
     <label class="check"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../termos/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. As cláusulas do motorista vêm no próximo passo.</span></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Criar minha conta</button>
@@ -122,26 +121,26 @@ function formCadastro() {
 
 function cabecalho() {
   const m = S.mot;
-  return `<div class="driver">${avatar(S.perfil, 46)}<div style="flex:1"><b>${esc(S.perfil.nome)}</b><small>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())} · ${S.online ? 'Online' : 'Offline'}</small></div>
-    <button class="sino" data-act="mudo" aria-label="${emMudo() ? 'Ativar som' : 'Silenciar'}">${emMudo() ? '🔕' : '🔔'}</button><button class="sw ${S.online ? 'on' : ''}" data-act="online" aria-label="Ficar online"><i></i></button></div>
-    <div class="stats"><div><small>Hoje</small><b>${brl(S.ganhosHoje)}</b></div><div><small>Corridas</small><b>${m.total_corridas}</b></div><div><small>Nota</small><b>${Number(m.nota_media).toFixed(1).replace('.', ',')}</b></div></div>`;
+  return `<div class="driver">${avatar(S.perfil, 46)}<div style="flex:1;min-width:0"><b>${esc(S.perfil.nome)}</b><small>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())} · ${esc(m.placa)}</small></div>
+    <button class="sino" data-act="mudo" aria-label="${emMudo() ? 'Ativar som' : 'Silenciar'}">${emMudo() ? IC.sinoOff : IC.sino}</button></div>
+    <button class="online-btn ${S.online ? 'on' : ''}" data-act="online" aria-pressed="${S.online}"><i></i><span>${S.online ? 'Você está online' : 'Ficar online'}</span><small>${S.online ? 'Toque para parar de receber pedidos' : 'Toque para começar a receber pedidos'}</small></button>
+    <div class="stats quatro"><div><small>Hoje</small><b>${brl(S.ganhosHoje)}</b></div><div><small>Semana</small><b>${brl(S.ganhosSemana || 0)}</b></div><div><small>Corridas</small><b>${m.total_corridas}</b></div><div><small>Nota</small><b>${Number(m.nota_media).toFixed(1).replace('.', ',')}</b></div></div>`;
 }
 
 function htmlPainel() {
   let corpo;
   if (!S.online) {
-    corpo = '<h2>Você está offline</h2><p class="hint">Ligue o botão acima para começar a receber pedidos. Vamos usar a sua localização enquanto você estiver online.</p>';
+    corpo = `<div class="vazio">${IC.carro}<h2>Você está offline</h2><p class="hint">Ligue o botão acima para começar a receber pedidos. Vamos usar a sua localização enquanto você estiver online.</p></div>`;
   } else if (!S.pedidos.length) {
-    corpo = '<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Aguardando pedidos…</h2>';
+    corpo = '<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Aguardando pedidos…</h2><p class="hint" style="text-align:center">Mantenha o app aberto. Você será avisado com som.</p>';
   } else {
     corpo = `${estadoAudio() !== 'running' && !emMudo() ? '<div class="note">Toque em qualquer lugar da tela para ativar o toque de chamada.</div>' : ''}<h4>Pedidos perto de você</h4>${S.pedidos.map((c) => {
       const dist = S.pos ? hav(S.pos, [c.origem_lat, c.origem_lng]) * 1.3 : null;
-      return `<div class="req"><div class="big">${brl(c.preco)}</div>
-        <p><b>De:</b> ${esc(c.origem_nome)}${dist != null ? ` · ${km1(dist.toFixed(1))} km de você` : ''}</p>
-        <p><b>Para:</b> ${esc(c.destino_nome)}${c.cidade_destino ? ' (' + esc(c.cidade_destino) + ')' : ''}</p>
-        <p><b>Pagamento:</b> ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}</p>
+      return `<article class="req oferta"><div class="of-topo"><div class="big">${brl(c.preco)}</div><div class="of-chips">${dist != null ? `<span class="pill">${IC.navegar} ${km1(dist.toFixed(1))} km até o embarque</span>` : ''}${c.distancia_km ? `<span class="pill">${km1(Number(c.distancia_km).toFixed(1))} km de corrida</span>` : ''}</div></div>
+        <div class="trip-rota"><i class="o"></i><i class="d"></i><u></u><p><small>Embarque</small><b>${esc(c.origem_nome)}</b></p><p><small>Destino</small><b>${esc(c.destino_nome)}${c.cidade_destino ? ' (' + esc(c.cidade_destino) + ')' : ''}</b></p></div>
+        <p class="hint" style="margin:6px 0 10px"><b>Pagamento:</b> ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}</p>
         <button class="btn" data-act="aceitar" data-id="${esc(c.id)}">Aceitar corrida</button>
-        <button class="ghostbtn" data-act="dispensar" data-id="${esc(c.id)}">Agora não</button></div>`;
+        <button class="ghostbtn" data-act="dispensar" data-id="${esc(c.id)}">Agora não</button></article>`;
     }).join('')}`;
   }
   return cabecalho() + corpo;
@@ -157,14 +156,17 @@ function htmlCorrida() {
   const c = S.corrida;
   const p = S.passageiro;
   const quem = `<div class="driver">${avatar(p, 52)}<div><b>${esc(p ? p.nome : 'Passageiro')}</b><small>${esc(c.origem_nome)} → ${esc(c.destino_nome)}</small></div></div>`;
-  const valor = `<p class="hint">Valor travado ${brl(c.preco)} · ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}.</p>`;
+  const valor = `<p class="paga-direto">Valor travado <b>${brl(c.preco)}</b> · ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}.</p>`;
+  const ETAPAS = [['aceita', 'Ir ao embarque'], ['chegou', 'Código'], ['em_andamento', 'Em viagem']];
+  const ei = ETAPAS.findIndex((e) => e[0] === c.status);
+  const etapas = ei < 0 ? '' : `<ol class="passos" aria-label="Etapas">${ETAPAS.map(([k, n], k2) => `<li class="${k2 < ei ? 'ok' : k2 === ei ? 'on' : ''}"><i></i><span>${n}</span></li>`).join('')}</ol>`;
   if (c.status === 'aceita') {
-    return `${quem}<h2>Vá até o embarque</h2>${valor}${painelNavegacao()}
+    return `${etapas}${quem}<h2>Vá até o embarque</h2>${valor}${painelNavegacao()}
       <button class="btn" data-act="cheguei">Cheguei no embarque</button>
       <button class="ghostbtn" data-act="desistir">Desistir da corrida</button>`;
   }
   if (c.status === 'chegou') {
-    return `${quem}<h2>Peça o código ao passageiro</h2>
+    return `${etapas}${quem}<h2>Peça o código ao passageiro</h2>
       <p class="hint">Confira a foto e o nome. O passageiro vê um código de 4 dígitos no app dele.</p>
       <input class="codein" id="codeIn" maxlength="4" inputmode="numeric" placeholder="0000" autocomplete="off">
       ${S.erroCodigo ? `<div class="err">${esc(S.erroCodigo)}</div>` : ''}
@@ -172,7 +174,7 @@ function htmlCorrida() {
       <button class="ghostbtn" data-act="desistir">Desistir da corrida</button>`;
   }
   if (c.status === 'em_andamento') {
-    return `${quem}<h2>Corrida em andamento</h2>${valor}${painelNavegacao()}
+    return `${etapas}${quem}<h2>Corrida em andamento</h2>${valor}${painelNavegacao()}
       <button class="btn" data-act="finalizar">Finalizar corrida</button>`;
   }
   if (c.status === 'finalizada') {
@@ -185,10 +187,12 @@ function htmlCorrida() {
   return `<h2>Corrida cancelada</h2><p class="hint">O passageiro cancelou a corrida.</p><button class="btn teal" data-act="recebi">Voltar</button>`;
 }
 
+const htmlAparencia = () => `<div class="seg tres" role="group" aria-label="Aparência do app">${[['auto', 'Automático', IC.auto], ['claro', 'Claro', IC.sol], ['escuro', 'Escuro', IC.lua]].map(([v, n, ic]) => `<button class="${lerAparencia() === v ? 'on' : ''}" data-act="aparencia" data-v="${v}" aria-pressed="${lerAparencia() === v}"><i>${ic}</i>${n}</button>`).join('')}</div>
+  <p class="hint">Automático segue o modo claro/escuro do seu celular. Bom para dirigir à noite.</p>`;
 function htmlPerfil() {
   const m = S.mot, d = S.docs || {}, v = S.privado || {};
   const hoje = new Date().toISOString().slice(0, 10);
-  const venc = (data) => (data && data < hoje ? '<b style="color:#B4422F">Vencido</b>' : data ? `<b>Até ${data.split('-').reverse().join('/')}</b>` : '<b>—</b>');
+  const venc = (data) => (data && data < hoje ? '<b style="color:var(--al-fg)">Vencido</b>' : data ? `<b>Até ${data.split('-').reverse().join('/')}</b>` : '<b>—</b>');
   return `<button class="back" data-act="perfil-voltar">‹ Voltar</button><h2>Meu perfil</h2>
     <div class="pf">${avatar(S.perfil, 88)}<label class="up">${S.perfil.foto_url ? 'Trocar foto' : 'Adicionar foto'}<input type="file" accept="image/*" id="foto" hidden></label></div>
     <label class="field"><span>Nome</span><input id="pNome" value="${esc(S.perfil.nome)}"></label>
@@ -198,6 +202,8 @@ function htmlPerfil() {
     <h4>Veículo</h4>
     <div class="docs"><div>${esc(m.veiculo_modelo)} ${esc(m.veiculo_cor)}<b>${esc(m.placa)}</b></div></div>
     <p class="hint">Para trocar de veículo, fale com o suporte (precisa de nova aprovação).</p>
+    <h4>Aparência</h4>
+    ${htmlAparencia()}
     <h4>Preferências do aplicativo</h4>
     <div class="pref-list">
       ${[['som','Sons de novos pedidos'],['voz','Orientação por voz'],['nav_auto','Anunciar novas manobras automaticamente'],['manter_tela','Manter tela ligada durante navegação'],['vibrar','Vibração em avisos (quando suportada)']].map(([k,n])=>`<label class="pref-row"><span>${n}</span><input type="checkbox" data-pref="${k}" ${S.prefs[k]?'checked':''}></label>`).join('')}
@@ -219,7 +225,7 @@ function desenhar() {
     const o = [c.origem_lat, c.origem_lng], d = [c.destino_lat, c.destino_lng];
     ponto(mp, o);
     pinoDestino(mp, d, c.destino_nome);
-    const rotaVisivel = S.navAtiva && S.navRota ? S.navRota.pontos : (S.rotaPts || [o, d]);
+    const rotaVisivel = S.navAtiva && S.navRota ? S.navRota.pontos : S.rotaPts;
     linha(mp, rotaVisivel);
     if (S.pos) { moverCarro(mp, S.pos, S.rumo); if (S.navAtiva) seguir(mp, S.pos, {zoom:17,forcar:true}); }
     enquadrar(mp, S.pos ? [S.pos, o, d] : [o, d], { chave: `r|${c.id}|${c.status}` });
@@ -251,6 +257,7 @@ function atualizarSom() {
 
 async function acao(a, d) {
   switch (a) {
+    case 'aparencia': definirAparencia(d.v); render(); break;
     case 'aba': S.aba = d.v; ir('auth'); break;
     case 'sair': pararTudo(); await sb.auth.signOut(); break;
     case 'atualizar': iniciarSessao(true); break;
@@ -340,16 +347,28 @@ async function atualizarNavegacao() {
   if(fim && Math.hypot(S.pos[0]-fim[0],S.pos[1]-fim[1])<0.00015){ pararNavegacao(); toast('Você chegou ao destino.'); if(S.tela==='corrida')render(); }
 }
 
+let semRumoNoBanco = false;   // vira true se o banco ainda não tem as colunas do v6.sql
+function enviarPosicao(vel) {
+  const base = { lat: S.pos[0], lng: S.pos[1], loc_atualizada_em: new Date().toISOString() };
+  if (semRumoNoBanco) { sb.from('motoristas').update(base).eq('id', S.uid).then(() => {}); return; }
+  const extra = {};
+  if (Number.isFinite(S.rumo)) extra.rumo = Math.round(((S.rumo % 360) + 360) % 360) % 360;
+  if (vel != null) extra.vel_kmh = Math.min(300, vel);
+  Promise.resolve(sb.from('motoristas').update({ ...base, ...extra }).eq('id', S.uid)).then((r) => {
+    if (r && r.error) { semRumoNoBanco = true; sb.from('motoristas').update(base).eq('id', S.uid).then(() => {}); }   // sem o v6.sql: manda só a posição
+  });
+}
 function iniciarGps() {
   if (watchId != null || !navigator.geolocation) return;
   watchId = navigator.geolocation.watchPosition(
     (g) => {
       S.pos = [g.coords.latitude, g.coords.longitude];
       if (Number.isFinite(g.coords.heading)) S.rumo = g.coords.heading;
+      const vel = Number.isFinite(g.coords.speed) && g.coords.speed >= 0 ? Math.round(g.coords.speed * 3.6) : null;
       const agora = Date.now();
-      if (agora - ultimoEnvio > 5000 && S.online) {
+      if (agora - ultimoEnvio > (S.corrida ? 3000 : 5000) && S.online) {   // na corrida o passageiro vê o carro mais fluido
         ultimoEnvio = agora;
-        sb.from('motoristas').update({ lat: S.pos[0], lng: S.pos[1], loc_atualizada_em: new Date().toISOString() }).eq('id', S.uid).then(() => {});
+        enviarPosicao(vel);
       }
       if (S.navAtiva) atualizarNavegacao();
       if (S.tela === 'corrida' || S.tela === 'painel') desenhar();
@@ -435,7 +454,12 @@ async function definirCorrida(c) {
     const tok = ++S.tok;
     const de = c.status === 'em_andamento' ? [c.origem_lat, c.origem_lng] : (S.pos || [c.origem_lat, c.origem_lng]);
     const para = c.status === 'em_andamento' ? [c.destino_lat, c.destino_lng] : [c.origem_lat, c.origem_lng];
-    rota(de, para).then((pts) => { if (tok === S.tok) { S.rotaPts = pts; desenhar(); } });
+    const tentar = (n) => rotaRuas(de, para).then((r) => {
+      if (tok !== S.tok) return;
+      if (!r.reta) { S.rotaPts = r.pts; desenhar(); }                                   // só caminho por ruas; nunca uma reta
+      else if (n < 3) setTimeout(() => tentar(n + 1), [4000, 10000, 20000][n]);
+    });
+    tentar(0);
   }
 }
 
@@ -494,9 +518,12 @@ async function voltarAoPainel() {
 }
 
 async function carregarGanhos() {
-  const inicio = new Date(); inicio.setHours(0, 0, 0, 0);
-  const { data } = await sb.from('corridas').select('preco').eq('motorista_id', S.uid).eq('status', 'finalizada').gte('finalizada_em', inicio.toISOString());
-  S.ganhosHoje = (data || []).reduce((s, c) => s + Number(c.preco), 0);
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const semana = new Date(hoje); semana.setDate(semana.getDate() - 6);
+  const { data } = await sb.from('corridas').select('preco,finalizada_em').eq('motorista_id', S.uid).eq('status', 'finalizada').gte('finalizada_em', semana.toISOString());
+  const lista = data || [];
+  S.ganhosSemana = lista.reduce((t, c) => t + Number(c.preco), 0);
+  S.ganhosHoje = lista.filter((c) => !c.finalizada_em || new Date(c.finalizada_em) >= hoje).reduce((t, c) => t + Number(c.preco), 0);
 }
 
 /* ---- perfil ---- */

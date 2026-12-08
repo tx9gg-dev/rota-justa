@@ -82,18 +82,58 @@ export async function reverso(lat, lng) {
 }
 
 /** Rota pelas ruas. Se falhar, devolve uma linha reta. */
-export async function rota(a, b) {
-  try {
-    const c = new AbortController();
-    const t = setTimeout(() => c.abort(), 5000);
-    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`, { signal: c.signal });
-    clearTimeout(t);
-    const j = await r.json();
-    return j.routes[0].geometry.coordinates.map((p) => [p[1], p[0]]);
-  } catch (e) {
-    return [a, b];
-  }
+// Serviços de rota gratuitos. Eles são consultados AO MESMO TEMPO e vale o primeiro que responder (antes era um de cada vez,
+// e se o primeiro demorava o app desistia e desenhava uma reta). Dois usam OSRM e um usa Valhalla (outro motor), todos sobre o OpenStreetMap.
+// Para muito movimento, troque por um serviço com conta própria ou hospede o seu: os públicos podem limitar o uso.
+export const ROTEADORES_OSRM = ['https://router.project-osrm.org/route/v1/driving', 'https://routing.openstreetmap.de/routed-car/route/v1/driving'];
+const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
+
+/** Decodifica o formato "polyline" do Valhalla (precisão 6) em [[lat, lng], ...]. */
+export function decodificarPolyline(str, precisao = 6) {
+  const f = 10 ** precisao, out = [];
+  let i = 0, lat = 0, lng = 0;
+  const ler = () => { let b, sh = 0, r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32 && i <= str.length); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < str.length) { lat += ler(); lng += ler(); out.push([lat / f, lng / f]); }
+  return out;
 }
+
+async function buscarJson(url, tempo, opcoes = {}) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), tempo);
+  try {
+    const r = await fetch(url, { signal: c.signal, ...opcoes });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; } finally { clearTimeout(t); }
+}
+const pontosOsrm = (j) => { const g = j && j.routes && j.routes[0] && j.routes[0].geometry; return g && g.coordinates && g.coordinates.length >= 2 ? g.coordinates.map((p) => [p[1], p[0]]) : null; };
+const pontosValhalla = (j) => { const l = j && j.trip && j.trip.legs && j.trip.legs[0]; const p = l && l.shape ? decodificarPolyline(l.shape, 6) : null; return p && p.length >= 2 ? p : null; };
+const primeiroQueResponder = (promessas) => new Promise((ok) => {
+  let falhas = 0;
+  promessas.forEach((p) => p.then((v) => { if (v) ok(v); else if (++falhas === promessas.length) ok(null); }, () => { if (++falhas === promessas.length) ok(null); }));
+});
+
+const cacheRotas = new Map();
+/**
+ * Rota pelas RUAS entre dois pontos. Devolve { pts, reta }. `reta: true` significa que NENHUM serviço respondeu e `pts` é só a linha
+ * reta (nunca desenhe isso como se fosse caminho: avise a pessoa e tente de novo).
+ */
+export async function rotaRuas(a, b, { tempo = 9000 } = {}) {
+  const chave = [a[0], a[1], b[0], b[1]].map((x) => (+x).toFixed(4)).join(',');
+  if (cacheRotas.has(chave)) return { pts: cacheRotas.get(chave), reta: false };
+  const urlOsrm = (base) => `${base}/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`;
+  const pedidos = ROTEADORES_OSRM.map((base) => buscarJson(urlOsrm(base), tempo).then(pontosOsrm));
+  const corpo = { locations: [{ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] }], costing: 'auto' };
+  pedidos.push(buscarJson(`${VALHALLA}?json=${encodeURIComponent(JSON.stringify(corpo))}`, tempo).then(pontosValhalla));
+  const pts = await primeiroQueResponder(pedidos);
+  if (!pts) return { pts: [a, b], reta: true };
+  if (cacheRotas.size > 40) cacheRotas.delete(cacheRotas.keys().next().value);
+  cacheRotas.set(chave, pts);
+  return { pts, reta: false };
+}
+
+/** Compatível com o código antigo: só os pontos (reta se tudo falhar). Prefira rotaRuas, que avisa quando é reta. */
+export async function rota(a, b) { return (await rotaRuas(a, b)).pts; }
 
 
 const TIPOS = {

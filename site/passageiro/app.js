@@ -4,12 +4,15 @@ import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, 
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
 import { iniciarAudio, aviso } from '../shared/som.js';
-import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
+import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rotaRuas } from '../shared/geo.js';
 import { carregarConfig, configLocal } from '../shared/tema.js';
-import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado } from '../shared/map.js';
+import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado, encurtarLinha, rotaDoCarro, frotaNoMapa, limparFrota, pulso, pontoVoce } from '../shared/map.js';
+import { prepararRota, projetar, minutosAte, fmtDist, fmtMin } from '../shared/nav.js';
+import { lerAparencia, definirAparencia } from '../shared/tema.js';
 import { carregar as carregarFavoritos, salvar as salvarFavorito, apagar as apagarFavorito, recentesDe } from '../shared/favoritos.js';
 import { IC } from '../shared/icones.js';
 import { lerPrefs, salvarPref } from '../shared/prefs.js';
+import { htmlAuth, campoSenha } from '../shared/auth-ui.js';
 import { manterTela } from '../shared/voz.js';
 
 const sheet = $('#sheet');
@@ -22,8 +25,9 @@ const S = {
   origem: { ...ORIGEM_PADRAO }, voltarOrigem: 'home', aba2: 'destino', campo: 'destino', txtOrigem: null, txtDest: null, gerFav: false, bDest: { msg: '', itens: [] }, cfg: configLocal(),
   cidade: null, destino: null, orc: null, dividida: false, pay: 'pix',
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
-  rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
+  rotaPts: null, rotaFalhou: false, rotaBuscando: false, corrida: null, codigo: null, mot: null, motPerfil: null,
   estrelas: 0, sos: false, historico: [], recibo: null, tok: 0,
+  prox: [], proxOff: false, rotaMot: null, rotaMotFase: '', rotaMotEm: 0, tokMot: 0, avisouPerto: false,
   recentes: [], salvarAberto: false, definirFav: null, favoritos: [], favoritosLocal: false, favoritosErro: false, prefs: lerPrefs(),
 };
 const mp = criarMapa($('#map'), aoClicarMapa);
@@ -45,12 +49,7 @@ const TELAS = {
 
   auth: {
     full: true,
-    html: () => {
-      const cad = S.aba === 'cadastro';
-      return `<div class="authhead">${LOGO}<h1>Rota Justa</h1><p>Corrida com preço justo, direto com o motorista.</p></div>
-      <div class="tabs"><button data-act="aba" data-v="login" class="${cad ? '' : 'on'}">Entrar</button><button data-act="aba" data-v="cadastro" class="${cad ? 'on' : ''}">Criar conta</button></div>
-      ${cad ? formCadastro() : formLogin()}`;
-    },
+    html: () => htmlAuth({ papel: 'passageiro', aba: S.aba, formulario: S.aba === 'cadastro' ? formCadastro() : formLogin() }),
   },
 
   confirme: {
@@ -114,6 +113,7 @@ const TELAS = {
         <button class="t-o" data-act="trocar-origem"><small>Saindo de</small><b>${esc(S.origem.nome)}</b></button>
         <button class="t-d" data-act="voltar-destino"><small>Indo para</small><b>${esc(S.destino.nome)}</b></button>
       </div>
+      <div id="avisoRota">${htmlAvisoRota()}</div>
       ${S.destino.semNumero ? '<p class="aviso-num">Esse endereço não tem o número exato no mapa.</p>' : ''}
       <button class="linkbtn miudo ajuste" data-act="ajustar-ponto">${IC.pino} Ajustar o ponto no mapa</button>
       <div class="ticket">
@@ -194,7 +194,7 @@ function htmlHome() {
   const saindo = o ? '<p class="saindo-dica">Digite o endereço de embarque</p>'
     : `<button class="saindo" data-act="editar-origem" type="button"><i class="pt"></i><span>Saindo de <b id="origemNome">${esc(S.origem.nome)}</b></span><u>trocar</u></button>`;
   return `<div class="grab"></div>${aviso}
-    <p class="oi">${saudacao()}, ${esc(primeiroNome())}</p>
+    <p class="oi"><span>${saudacao()}, ${esc(primeiroNome())}</span><span class="prox" id="proxinfo">${textoProx()}</span></p>
     ${campo}${saindo}
     <div id="res">${htmlResultados()}</div>`;
 }
@@ -361,7 +361,7 @@ function linhasConta(o) {
 function formLogin() {
   return `<form id="fLogin" novalidate>
     <label class="field"><span>CPF</span><input id="ident" autocomplete="username" autocapitalize="none" inputmode="text"></label>
-    <label class="field"><span>Senha</span><input id="senha" type="password" autocomplete="current-password"></label>
+    ${campoSenha('Senha', 'current-password')}
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Entrar</button>
     <a class="ghostbtn" href="../senha/">Esqueci minha senha</a>
@@ -372,7 +372,7 @@ function formCadastro() {
     <label class="field"><span>Nome completo</span><input id="nome" autocomplete="name"></label>
     <label class="field"><span>CPF</span><input id="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
     <label class="field"><span>Celular</span><input id="tel" inputmode="tel" placeholder="(43) 9 0000-0000" autocomplete="tel"></label>
-    <label class="field"><span>Senha (mínimo 8 caracteres)</span><input id="senha" type="password" autocomplete="new-password"></label>
+    ${campoSenha('Senha (mínimo 8 caracteres)', 'new-password')}
     <label class="check"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../termos/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
     <div class="err" id="erro" hidden></div>
     <button class="btn teal" type="submit" id="bEnviar">Criar minha conta</button>
@@ -402,14 +402,107 @@ function htmlCorrida() {
       <button class="btn teal" data-act="concluir">Concluir</button>`;
   }
   if (S.sos) return htmlSos();
-  const status = { aceita: 'Motorista a caminho', chegou: 'Seu motorista chegou. Pode entrar no carro.', em_andamento: `Em viagem para ${esc(c.destino_nome)}` }[c.status];
+  const PASSOS = [['aceita', 'A caminho'], ['chegou', 'No embarque'], ['em_andamento', 'Em viagem']];
+  const idx = PASSOS.findIndex((p) => p[0] === c.status);
+  const titulo = { aceita: 'Motorista a caminho', chegou: 'Seu motorista chegou', em_andamento: 'Em viagem' }[c.status];
+  const passos = `<ol class="passos" aria-label="Etapas da corrida">${PASSOS.map(([k, n], k2) => `<li class="${k2 < idx ? 'ok' : k2 === idx ? 'on' : ''}"><i></i><span>${n}</span></li>`).join('')}</ol>`;
+  const eta = c.status === 'chegou' ? '' : `<div class="eta" id="eta" aria-live="polite">${htmlEta()}</div><div class="prog" aria-hidden="true"><i id="prog" style="width:${Math.round(((infoEta() || {}).prog || 0) * 100)}%"></i></div>`;
+  const mot = S.mot ? `<div class="mot">${avatar(S.motPerfil, 52)}<div class="mot-nome"><b>${esc(nomeMot)}</b><small><span class="estrela">${IC.estrela}</span> ${Number(S.mot.nota_media).toFixed(1).replace('.', ',')}</small></div>
+      <div class="placa"><small>${esc(S.mot.veiculo_modelo)} ${esc(String(S.mot.veiculo_cor).toLowerCase())}</small><b>${esc(S.mot.placa)}</b></div></div>` : '';
   const codigo = (c.status === 'aceita' || c.status === 'chegou') && S.codigo
-    ? `<div class="code"><small>Seu código de segurança</small><b>${esc(S.codigo)}</b><small>${c.status === 'chegou' ? 'Diga ao motorista pra ele iniciar a corrida.' : 'Só diga ao motorista quando entrar no carro.'}</small></div>` : '';
-  return `${cartao}<h2>${status}</h2>${codigo}
-    <p class="hint">Preço travado ${brl(c.preco)} · ${pag}, direto ao motorista.</p>
-    <button class="sosbtn" data-act="sos">🆘 Emergência</button>
+    ? `<div class="code"><small>Seu código de segurança</small><b>${esc(S.codigo)}</b><small>${c.status === 'chegou' ? 'Diga ao motorista para ele iniciar a corrida.' : 'Só diga ao motorista quando entrar no carro.'}</small></div>` : '';
+  return `${passos}<h2 class="trip-h">${titulo}</h2>${eta}${mot}${codigo}
+    <div class="trip-rota"><i class="o"></i><i class="d"></i><u></u><p><small>Embarque</small><b>${esc(c.origem_nome)}</b></p><p><small>Destino</small><b>${esc(c.destino_nome)}</b></p></div>
+    <p class="paga-direto">Preço travado <b>${brl(c.preco)}</b> · ${pag}, direto ao motorista.</p>
+    <div class="acoes"><button class="acao-sec" data-act="compartilhar">${IC.compartilhar}<span>Compartilhar</span></button><button class="acao-sec sos" data-act="sos">${IC.alerta}<span>Emergência</span></button></div>
     ${c.status !== 'em_andamento' ? '<button class="ghostbtn" data-act="cancelar">Cancelar corrida</button>' : ''}`;
 }
+
+/* ---- acompanhamento do motorista no mapa: rota até o embarque/destino, tempo de chegada e carro animado ---- */
+const faseAlvo = (c) => (c.status === 'aceita' ? [c.origem_lat, c.origem_lng] : c.status === 'em_andamento' ? [c.destino_lat, c.destino_lng] : null);
+function infoEta() {
+  const c = S.corrida;
+  if (!c || !S.mot || S.mot.lat == null || !S.rotaMot || S.rotaMotFase !== c.status) return null;
+  const p = projetar([+S.mot.lat, +S.mot.lng], S.rotaMot);
+  if (!p) return null;
+  const falta = Math.max(0, S.rotaMot.total - p.percorrido);
+  const kmh = Math.min(45, Math.max(18, Number(S.mot.vel_kmh) || 25));   // velocidade usada na estimativa: estável, sem oscilar com o GPS
+  return { falta, min: minutosAte(falta, kmh), prog: S.rotaMot.total > 0 ? Math.min(1, p.percorrido / S.rotaMot.total) : 0, proj: p };
+}
+function htmlEta() {
+  const c = S.corrida;
+  if (!S.mot || S.mot.lat == null) return '<span class="eta-msg">Aguardando a localização do motorista…</span>';
+  const i = infoEta();
+  if (!i) return '<span class="eta-msg">Calculando o trajeto…</span>';
+  if (c.status === 'aceita') return i.falta < 80 ? '<b>Chegando</b><span>Seu motorista está quase aí</span>' : `<b>${fmtMin(i.min)}</b><span>${fmtDist(i.falta)} de distância</span>`;
+  const hora = new Date(Date.now() + i.min * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `<b>${fmtMin(i.min)}</b><span>${fmtDist(i.falta)} até o destino · chega às ${hora}</span>`;
+}
+function atualizarEta() {
+  const e = $('#eta'); if (e) e.innerHTML = htmlEta();
+  const i = infoEta(), g = $('#prog'); if (g && i) g.style.width = Math.round(i.prog * 100) + '%';
+}
+async function calcularRotaMotorista(forcar = false) {
+  const c = S.corrida;
+  if (!c || !S.mot || S.mot.lat == null) return;
+  const alvo = faseAlvo(c);
+  if (!alvo) { S.rotaMot = null; S.rotaMotFase = ''; rotaDoCarro(mp, null); return; }
+  const agora = Date.now();
+  if (!forcar && agora - S.rotaMotEm < 15000) return;   // não pede rota toda hora
+  S.rotaMotEm = agora;
+  const tok = ++S.tokMot, fase = c.status;
+  const r = await rotaRuas([+S.mot.lat, +S.mot.lng], alvo);
+  if (tok !== S.tokMot || !S.corrida || S.corrida.status !== fase) return;
+  if (r.reta) { S.rotaMotEm = Date.now() - 10000; return; }   // sem serviço de rotas: não inventa reta; tenta de novo em ~5 s
+  const pts = r.pts;
+  S.rotaMot = prepararRota(pts); S.rotaMotFase = fase;
+  rotaDoCarro(mp, pts);
+  if (S.tela === 'corrida') { desenhar(); atualizarEta(); }
+}
+/** Chegou uma posição nova do motorista: o carro desliza até ela, a linha encurta e o tempo é refeito (sem refazer a tela). */
+function aoPosMotorista(m) {
+  if (!S.mot || !m || !Number.isFinite(+m.lat) || !Number.isFinite(+m.lng)) return;
+  S.mot = { ...S.mot, lat: +m.lat, lng: +m.lng, rumo: m.rumo != null ? m.rumo : S.mot.rumo, vel_kmh: m.vel_kmh != null ? m.vel_kmh : S.mot.vel_kmh };
+  if (S.tela !== 'corrida' || !S.corrida) return;
+  const ll = [S.mot.lat, S.mot.lng];
+  if (['aceita', 'chegou', 'em_andamento'].includes(S.corrida.status)) moverCarro(mp, ll, S.mot.rumo != null ? S.mot.rumo : null);
+  if (!S.rotaMot || S.rotaMotFase !== S.corrida.status) calcularRotaMotorista(true);
+  else {
+    const p = projetar(ll, S.rotaMot);
+    if (p && p.dist > 120) calcularRotaMotorista();                         // saiu da rota: recalcula (no máximo a cada 15 s)
+    else if (p) encurtarLinha(mp, [p.coord, ...S.rotaMot.pontos.slice(p.indice)]);
+  }
+  const i = infoEta();
+  if (i && S.corrida.status === 'aceita' && i.falta < 200 && !S.avisouPerto) { S.avisouPerto = true; aviso(); toast('Seu motorista está chegando.'); }
+  atualizarEta();
+}
+
+async function compartilhar() {
+  const c = S.corrida, m = S.mot || {};
+  if (!c) return;
+  const loc = m.lat != null ? [m.lat, m.lng] : [c.origem_lat, c.origem_lng];
+  const texto = `Estou numa corrida pelo Rota Justa. Motorista ${S.motPerfil ? S.motPerfil.nome : ''}, ${m.veiculo_modelo || ''} ${m.veiculo_cor || ''}, placa ${m.placa || ''}. Indo para ${c.destino_nome}. Posição do carro agora: https://www.openstreetmap.org/?mlat=${(+loc[0]).toFixed(5)}&mlon=${(+loc[1]).toFixed(5)}#map=17/${(+loc[0]).toFixed(5)}/${(+loc[1]).toFixed(5)}`;
+  try { if (navigator.share) { await navigator.share({ text: texto }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+}
+
+/* ---- carrinhos de motoristas online por perto (tela inicial e preço) ---- */
+const textoProx = () => (S.prox.length ? `${S.prox.length} motorista${S.prox.length > 1 ? 's' : ''} por perto` : '');
+let ultimoProx = 0;
+async function atualizarProximos(forcar = false) {
+  if (!sb || S.proxOff || !S.perfil || S.corrida || !['home', 'confirmar'].includes(S.tela)) return;
+  const agora = Date.now();
+  if (!forcar && agora - ultimoProx < 4000) return;
+  ultimoProx = agora;
+  try {
+    const { data, error } = await sb.rpc('motoristas_proximos', { p_lat: S.origem.lat, p_lng: S.origem.lng, p_raio_km: 5 });
+    if (error) { if (/42883|PGRST202|schema cache|could not find|does not exist/i.test((error.code || '') + ' ' + (error.message || ''))) S.proxOff = true; return; }   // v6.sql ainda não rodou: sem carrinhos, o resto funciona
+    S.prox = (Array.isArray(data) ? data : []).filter((d) => d && d.id && Number.isFinite(+d.lat) && Number.isFinite(+d.lng)).map((d) => ({ id: String(d.id), lat: +d.lat, lng: +d.lng, rumo: d.rumo == null ? null : +d.rumo }));
+    if (!S.corrida) frotaNoMapa(mp, S.prox);
+    const el = $('#proxinfo'); if (el) el.textContent = textoProx();
+  } catch (e) { /* sem rede: tenta de novo daqui a pouco */ }
+}
+if (sb) setInterval(() => atualizarProximos(), 8000);
 
 function htmlSos() {
   const loc = S.mot && S.mot.lat != null ? [S.mot.lat, S.mot.lng] : [S.corrida.origem_lat, S.corrida.origem_lng];
@@ -423,6 +516,8 @@ function htmlSos() {
     <a class="btn teal" href="tel:190">Ligar para a polícia (190)</a>`;
 }
 
+const htmlAparencia = () => `<div class="seg tres" role="group" aria-label="Aparência do app">${[['auto', 'Automático', IC.auto], ['claro', 'Claro', IC.sol], ['escuro', 'Escuro', IC.lua]].map(([v, n, ic]) => `<button class="${lerAparencia() === v ? 'on' : ''}" data-act="aparencia" data-v="${v}" aria-pressed="${lerAparencia() === v}"><i>${ic}</i>${n}</button>`).join('')}</div>
+  <p class="hint">Automático segue o modo claro/escuro do seu celular.</p>`;
 function htmlPerfil() {
   const p = S.perfil || {};
   const v = S.privado || {};
@@ -431,6 +526,8 @@ function htmlPerfil() {
     <label class="field"><span>Nome</span><input id="pNome" value="${esc(p.nome)}"></label>
     <label class="field"><span>CPF</span><input value="${esc(maskCpf(v.cpf))}" disabled></label>
     <label class="field"><span>Celular</span><input id="pTel" inputmode="tel" value="${esc(formatTel(v.telefone))}"></label>
+    <h4>Aparência</h4>
+    ${htmlAparencia()}
     <h4>Preferências do aplicativo</h4>
     <div class="pref-list">${[['som','Avisos sonoros'],['vibrar','Vibração em avisos (quando suportada)'],['manter_tela','Manter tela ligada durante a corrida']].map(([k,n])=>`<label class="pref-row"><span>${n}</span><input type="checkbox" data-pref="${k}" ${S.prefs[k]?'checked':''}></label>`).join('')}</div>
     <h4>Contato de emergência</h4>
@@ -467,17 +564,27 @@ function desenhar() {
     const o = [S.origem.lat, S.origem.lng], d = [S.destino.lat, S.destino.lng];
     ponto(mp, o);
     pinoDestino(mp, d, S.destino.nome);
-    linha(mp, S.rotaPts || [o, d], { tracejada: true });
+    if (S.rotaPts) linha(mp, S.rotaPts, { tracejada: true });   // só o caminho por ruas; nunca uma reta
     enquadrar(mp, S.rotaPts || [o, d], { chave: `c|${o}|${d}|${!!S.rotaPts}` });
   } else if (t === 'corrida' && S.corrida) {
+    limparFrota(mp);
     const c = S.corrida;
     const o = [c.origem_lat, c.origem_lng], d = [c.destino_lat, c.destino_lng];
-    ponto(mp, o);
+    const emRota = S.rotaMot && S.rotaMotFase === c.status;
+    const ativo = S.mot && S.mot.lat != null && ['aceita', 'chegou', 'em_andamento'].includes(c.status);
+    if (c.status === 'em_andamento') ponto(mp, o, { raio: 6 }); else pulso(mp, o);
     pinoDestino(mp, d, c.destino_nome);
-    linha(mp, S.rotaPts || [o, d]);
-    if (S.mot && S.mot.lat != null && ['aceita', 'chegou', 'em_andamento'].includes(c.status)) moverCarro(mp, [S.mot.lat, S.mot.lng]);
-    else removerCarro(mp);
-    enquadrar(mp, S.rotaPts || [o, d], { chave: `r|${c.id}|${c.status}|${!!S.rotaPts}` });
+    if (c.status === 'aceita') {
+      if (S.rotaPts) linha(mp, S.rotaPts, { tracejada: true, cor: '#0B5F63' });               // a viagem toda, de leve
+      if (emRota) { const p = ativo ? projetar([+S.mot.lat, +S.mot.lng], S.rotaMot) : null; linha(mp, p ? [p.coord, ...S.rotaMot.pontos.slice(p.indice)] : S.rotaMot.pontos); }   // do carro até você
+    } else if (c.status === 'em_andamento' && emRota) {
+      const p = ativo ? projetar([+S.mot.lat, +S.mot.lng], S.rotaMot) : null;
+      linha(mp, p ? [p.coord, ...S.rotaMot.pontos.slice(p.indice)] : S.rotaMot.pontos);
+    } else if (S.rotaPts) linha(mp, S.rotaPts);
+    if (ativo) moverCarro(mp, [+S.mot.lat, +S.mot.lng], S.mot.rumo != null ? S.mot.rumo : null); else removerCarro(mp);
+    const alvoPts = c.status === 'aceita' ? [o] : c.status === 'em_andamento' ? [d] : [o, d];
+    const pts = emRota ? S.rotaMot.pontos : ativo && c.status !== 'chegou' ? [[+S.mot.lat, +S.mot.lng], ...alvoPts] : (S.rotaPts || [o, d]);
+    enquadrar(mp, pts, { chave: `r|${c.id}|${c.status}|${emRota ? 1 : 0}|${!!S.rotaPts}` });
   } else if (t === 'cidade' || t === 'mapa-destino') {
     removerCarro(mp);
     if (S.cidade) enquadrar(mp, [[S.cidade.lat, S.cidade.lng]], { chave: 'cid|' + S.cidade.cidade });
@@ -495,15 +602,23 @@ function desenhar() {
   }
 }
 
-async function carregarRota(de, para) {
+/** Traça o caminho pelas RUAS. Nunca desenha uma reta no lugar: se nenhum serviço responder, avisa e tenta de novo sozinho. */
+async function carregarRota(de, para, tentativa = 0) {
   const tok = ++S.tok;
-  S.rotaPts = null;
-  const pts = await rota(de, para);
-  if (tok === S.tok) {
-    S.rotaPts = pts;
-    desenhar();
-  }
+  if (tentativa === 0) { S.rotaPts = null; S.rotaFalhou = false; }
+  S.rotaBuscando = true; atualizarAvisoRota();
+  const r = await rotaRuas(de, para);
+  if (tok !== S.tok) return;
+  S.rotaBuscando = false;
+  if (!r.reta) { S.rotaPts = r.pts; S.rotaFalhou = false; atualizarAvisoRota(); desenhar(); return; }
+  S.rotaPts = null; S.rotaFalhou = true; atualizarAvisoRota(); desenhar();
+  if (tentativa < 3) setTimeout(() => { if (tok === S.tok) carregarRota(de, para, tentativa + 1); }, [4000, 10000, 20000][tentativa]);
 }
+function htmlAvisoRota() {
+  if (S.rotaFalhou) return `<div class="aviso-rota"><span>Não consegui traçar o caminho pelas ruas agora (internet ou serviço de mapas). <b>O preço continua certo.</b></span><button data-act="tentar-rota">Tentar de novo</button></div>`;
+  return S.rotaBuscando && !S.rotaPts ? '<p class="rota-buscando">Traçando o caminho pelas ruas…</p>' : '';
+}
+function atualizarAvisoRota() { const e = $('#avisoRota'); if (e) e.innerHTML = htmlAvisoRota(); }
 
 async function aoClicarMapa(ll) {
   if (S.tela === 'mapa-origem') {
@@ -528,6 +643,7 @@ function render() {
   sheet.innerHTML = t.html();
   manterTela(S.tela === 'corrida' && !!S.prefs.manter_tela);
   desenhar();
+  atualizarProximos();
 }
 function ir(tela) { S.tela = tela; if (tela === 'home') S.voltarOrigem = 'home'; render(); }
 
@@ -614,7 +730,10 @@ async function acao(a, d) {
 
     // corrida
     case 'cancelar': cancelar(); break;
+    case 'tentar-rota': if (S.tela === 'confirmar' && S.destino) carregarRota([S.origem.lat, S.origem.lng], [S.destino.lat, S.destino.lng]); else if (S.corrida) carregarRota([S.corrida.origem_lat, S.corrida.origem_lng], [S.corrida.destino_lat, S.corrida.destino_lng]); break;
     case 'sos': S.sos = true; render(); break;
+    case 'compartilhar': compartilhar(); break;
+    case 'aparencia': definirAparencia(d.v); render(); break;
     case 'sos-off': S.sos = false; render(); break;
     case 'estrela': S.estrelas = +d.v; render(); break;
     case 'concluir': concluir(); break;
@@ -697,7 +816,7 @@ async function chamar() {
     }
     const { data: c, error: e2 } = await sb.from('corridas').select('*').eq('id', id).single();
     if (e2) throw e2;
-    S.corrida = c; S.estrelas = 0; S.sos = false; S.mot = null; S.motPerfil = null;
+    S.corrida = c; S.estrelas = 0; S.sos = false; S.mot = null; S.motPerfil = null; S.rotaMot = null; S.rotaMotFase = ''; S.avisouPerto = false; S.prox = [];
     if (Number(c.preco) !== Number(S.orc.precoFinal)) toast(`O preço final ficou ${brl(c.preco)} (calculado no servidor).`);
     await carregarParceiro();
     assinar();
@@ -723,12 +842,20 @@ async function concluir() {
 }
 function fimDaCorrida() {
   pararAssinaturas();
-  S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false;
+  S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false; S.rotaMot = null; S.rotaMotFase = ''; S.avisouPerto = false; rotaDoCarro(mp, null);
   S.txtDest = null; S.txtOrigem = null; S.campo = 'destino'; S.bDest = { msg: '', itens: [] };
   ir('home');
 }
 
 /* ------------------------------------------------------------------ tempo real */
+const COLS_MOT = 'veiculo_modelo,veiculo_cor,placa,nota_media,lat,lng';
+let semRumo = false;   // vira true se o banco ainda não tem as colunas do v6.sql
+async function lerMotorista(id, cols = COLS_MOT) {
+  const extra = semRumo ? '' : ',rumo,vel_kmh';
+  let r = await sb.from('motoristas').select(cols + extra).eq('id', id).maybeSingle();
+  if (r.error && extra) { semRumo = true; r = await sb.from('motoristas').select(cols).eq('id', id).maybeSingle(); }
+  return r;
+}
 async function carregarParceiro() {
   const c = S.corrida;
   if (!c) return;
@@ -737,10 +864,11 @@ async function carregarParceiro() {
   if (c.motorista_id) {
     const [{ data: p }, { data: m }] = await Promise.all([
       sb.from('profiles').select('nome,foto_url').eq('id', c.motorista_id).maybeSingle(),
-      sb.from('motoristas').select('veiculo_modelo,veiculo_cor,placa,nota_media,lat,lng').eq('id', c.motorista_id).maybeSingle(),
+      lerMotorista(c.motorista_id),
     ]);
     S.motPerfil = p; S.mot = m;
     assinarMotorista(c.motorista_id);
+    if (S.mot && S.mot.lat != null) calcularRotaMotorista(true);
   } else {
     S.mot = null; S.motPerfil = null;
   }
@@ -764,8 +892,8 @@ function assinar() {
     const { data } = await sb.from('corridas').select('*').eq('id', S.corrida.id).maybeSingle();
     if (data) aoMudar(data);
     if (S.mot && S.corrida && S.corrida.motorista_id) {
-      const { data: m } = await sb.from('motoristas').select('lat,lng').eq('id', S.corrida.motorista_id).maybeSingle();
-      if (m && (m.lat !== S.mot.lat || m.lng !== S.mot.lng)) { S.mot = { ...S.mot, ...m }; desenhar(); }
+      const { data: m } = await lerMotorista(S.corrida.motorista_id, 'lat,lng');
+      if (m && (m.lat !== S.mot.lat || m.lng !== S.mot.lng)) aoPosMotorista(m);
     }
   }, 5000);
 }
@@ -774,7 +902,7 @@ function assinarMotorista(motId) {
   if (canalMot) sb.removeChannel(canalMot);
   canalMot = sb.channel('mot-' + motId)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'motoristas', filter: 'id=eq.' + motId }, (p) => {
-      if (S.mot) { S.mot = { ...S.mot, lat: p.new.lat, lng: p.new.lng }; desenhar(); }
+      aoPosMotorista(p.new);
     })
     .subscribe();
 }
@@ -788,8 +916,10 @@ async function aoMudar(nova) {
   S.corrida = nova;
   if (mudouMot) await carregarParceiro();
   if (mudouStatus && (nova.status === 'finalizada' || nova.status === 'cancelada')) pararAssinaturas();
-  if (mudouStatus && (nova.status === 'aceita' || nova.status === 'chegou')) aviso();
+  if (mudouStatus) { S.rotaMot = null; S.rotaMotFase = ''; S.rotaMotEm = 0; if (nova.status === 'chegou') aviso(); }
+  if (mudouStatus && nova.status === 'aceita') aviso();
   if (S.tela === 'corrida') render();
+  if (mudouStatus) calcularRotaMotorista(true);
 }
 
 /* ------------------------------------------------------------------ perfil */

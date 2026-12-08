@@ -1,6 +1,6 @@
 import { prepararRota, distancia, projetar, fmtDist, fmtMin, minutosAte } from './nav.js';
 
-const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+const OSRM_LISTA = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
 const nomeManobra = (m={}) => {
   const tipo=m.type, mod=m.modifier;
   if(tipo==='arrive') return 'Você chegou ao destino';
@@ -17,11 +17,17 @@ const nomeManobra = (m={}) => {
 };
 export async function obterRotaDetalhada(origem,destino,{signal}={}){
   const coords=`${origem[1]},${origem[0]};${destino[1]},${destino[0]}`;
-  const u=`${OSRM}${coords}?overview=full&geometries=geojson&steps=true&language=pt-BR`;
-  const r=await fetch(u,{signal,headers:{Accept:'application/json'}});
-  if(!r.ok) throw new Error('Serviço de rotas indisponível');
-  const j=await r.json(); const route=j.routes?.[0];
-  if(!route?.geometry?.coordinates?.length) throw new Error('Não foi possível calcular esta rota');
+  let route=null;
+  for(const base of OSRM_LISTA){            // se o primeiro servidor cair, tenta o seguinte
+    try{
+      const r=await fetch(`${base}${coords}?overview=full&geometries=geojson&steps=true&language=pt-BR`,{signal,headers:{Accept:'application/json'}});
+      if(!r.ok) continue;
+      const j=await r.json(); route=j.routes?.[0];
+      if(route?.geometry?.coordinates?.length) break;
+      route=null;
+    }catch(e){ if(e&&e.name==='AbortError') throw e; }
+  }
+  if(!route?.geometry?.coordinates?.length) throw new Error('Serviço de rotas indisponível');
   const pontos=route.geometry.coordinates.map(([lng,lat])=>[lat,lng]);
   const passos=(route.legs||[]).flatMap(l=>l.steps||[]).map((s,i)=>({
     indice:i, instrucao:nomeManobra(s.maneuver), rua:s.name||s.ref||'via',

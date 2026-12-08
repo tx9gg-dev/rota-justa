@@ -32,6 +32,8 @@ Passageiro e motorista ficam em **pastas separadas**, cada um com a sua tela e o
 
 ## Atualização v5 (navegação e favoritos)
 
+**v8:** tema escuro no app inteiro (Perfil > Aparência), nova tela de corrida com tempo de chegada e carro animado, login e app do motorista redesenhados, carrinhos por perto e mapa do Google opcional (veja `docs/MAPA-GOOGLE.md`). Testes: `node tests/unit*.mjs` e, com Playwright, `smoke`, `home-visual`, `corrida`, `mapa-google`, `admin-smoke`.
+
 A versão v5 adiciona módulos gratuitos de apoio à navegação GPS no próprio app, animação interpolada dos marcadores de veículos, preferências locais, voz pt-BR quando disponível e favoritos de endereços. Para ativar a sincronização dos favoritos entre dispositivos, execute `supabase/v5.sql` no SQL Editor **depois de v4.sql**. O fallback local funciona por usuário e aparelho quando a migração ainda não foi aplicada.
 
 Os módulos de navegação calculam distância, rumo, projeção sobre a rota e distância restante; a orientação curva-a-curva depende de uma geometria de rota fornecida pelo serviço de rotas e de integração com a tela do motorista. A voz usa a síntese nativa do navegador; o bloqueio de tela depende do suporte do dispositivo.
@@ -63,7 +65,7 @@ update public.motoristas set status = 'aprovado', aprovado_em = now() where plac
 
 **Ajustar tarifas:** Table Editor > `tarifas_cidades`. Cada cidade tem `base` (cobre até `raio_km` do centro) e `km_extra` (cobrado por km acima do raio). Os valores que vêm prontos são exemplos.
 
-**Ordem dos arquivos SQL** (cada um em New query > Run; todos podem rodar de novo sem estragar nada): `schema.sql`, `admin.sql`, `v3.sql`, `v4.sql`. Se você já rodou o `schema.sql` antes, rode só `v3.sql` e `v4.sql`.
+**Ordem dos arquivos SQL** (cada um em New query > Run; todos podem rodar de novo sem estragar nada): `schema.sql`, `admin.sql`, `v3.sql`, `v4.sql`, `v5.sql`, `v6.sql`. Se você já rodou o `schema.sql` antes, rode só os que faltam. O `v6.sql` (novo) liga os carrinhos por perto e o rumo do carro; sem ele o app funciona, só não mostra os carrinhos.
 - `v3.sql`: **preço automático**. Dentro da cidade o preço é R$ 8 + R$ 2,00 por km (mínimo R$ 12). O servidor ajusta sozinho por noite, fim de semana à noite, chuva e quantidade de pedidos, sempre dentro do **teto** (padrão +20%) e do desconto máximo (padrão −8%) que você define em Ajustes. O passageiro vê o motivo e só paga o que viu.
 - `v4.sql`: **segurança** (veja `docs/SEGURANCA.md`, que também diz o que você precisa ligar no Supabase e na Cloudflare).
 - `clima.sql` (opcional): chuva automática pelo Open-Meteo, a cada 10 minutos.

@@ -15,3 +15,21 @@ App de corrida estilo Uber (passageiro "Rota Justa", motorista "Rota Justa Motor
 
 ## Pendências do Tiago
 SQL no Supabase (v3, v4, v5); desativar cadastro aberto; MFA admin e depois `exigir_mfa_admin=true`; Cloudflare Access em `/tx9ggadmin/*`; trocar serviços gratuitos de mapa/busca por pagos antes de escalar; advogado (cláusulas/LGPD); checar nome no INPI/registro.br; Capacitor para GPS em segundo plano e push.
+
+
+## v8 (08/12/2026)
+- **Mapa do Google (opcional):** `GOOGLE_MAPS_KEY` + `MAPA_PROVEDOR` em config.js; Map Tiles API sob o Leaflet, com volta automática ao mapa padrão. Guia: docs/MAPA-GOOGLE.md. Rotas agora têm um segundo servidor (routing.openstreetmap.de) se o primeiro cair.
+- **Tema escuro no app inteiro:** Automático (segue o celular), Claro ou Escuro, em Perfil > Aparência (passageiro e motorista) e no botão do mapa. Cores calculadas em `tema.js` com contraste conferido (WCAG) para todos os temas do admin. CSS migrado para variáveis (`--card`, `--on`, `--al-bg`...).
+- **Passageiro, corrida em andamento (nova tela):** etapas (A caminho / No embarque / Em viagem), tempo e distância ao vivo, barra de progresso, horário previsto de chegada, cartão do motorista com placa grande, código, rota no mapa do carro até você (e depois até o destino) que encurta conforme ele anda, aviso "chegando", Compartilhar viagem e Emergência.
+- **Carro animado de verdade:** `animar.js` reescrito: anda no ritmo em que chegam as posições, segue as esquinas da rota, gira devagar pelo lado curto.
+- **Carrinhos por perto** na tela inicial (+ "N motoristas por perto"): `supabase/v6.sql` cria `motoristas_proximos` (sem id real, posição aproximada, só online e fresco) e as colunas `rumo`/`vel_kmh`. Sem o v6.sql o app segue normal, sem os carrinhos.
+- **Login/cadastro redesenhados** (passageiro e motorista): `auth-ui.js`, olho para mostrar a senha.
+- **Motorista redesenhado:** botão grande Online, ganhos Hoje e Semana, pedidos como cartões com rota/distâncias, etapas da corrida, Aparência; envia rumo e velocidade e, durante a corrida, atualiza a posição a cada 3 s.
+- **Bug corrigido do v7:** `linha()` no map.js usava uma variável inexistente e quebraria as telas de preço/corrida com o mapa carregado.
+- Testes novos: unit-tema, unit-animar, mapa-google (simulado), corrida (Leaflet/Supabase falsos), capturas; seguranca-v6.sql (não executado aqui).
+
+### v8.1 - rota pelas ruas (correção)
+- **Problema:** ao pedir a corrida o mapa mostrava uma linha reta ("avião"). Causa: se o servidor de rotas gratuito demorasse ou caísse, o app desistia em silêncio e desenhava uma reta entre os dois pontos (e, enquanto carregava, também desenhava a reta).
+- **Agora:** `rotaRuas()` (geo.js) consulta 3 serviços ao mesmo tempo (OSRM, OSRM da FOSSGIS e Valhalla) e vale o primeiro que responder; tem cache. Se NENHUM responder, o app **não desenha reta**: mostra "Não consegui traçar o caminho pelas ruas agora... o preço continua certo" com botão "Tentar de novo" e tenta sozinho 3 vezes (4 s, 10 s, 20 s). Vale também para o app do motorista e para o tempo de chegada do passageiro (sem rota, não inventa reta). A navegação por voz do motorista também tem servidor reserva.
+- Preço não muda: continua calculado no banco, independente do desenho da rota.
+- Testes: tests/unit-rota.mjs e tests/rota-reta.mjs. CSP liberada para valhalla1.openstreetmap.de.

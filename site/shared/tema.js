@@ -30,16 +30,63 @@ export function coresDe(cfg = {}) {
   return base;
 }
 
-export function aplicarTema(cfg = {}, alvo = document.documentElement) {
+/* ------------------------------------------------------------------ claro / escuro */
+const CH_APAR = 'rj-aparencia';
+/** Preferência do aparelho: 'auto' (segue o celular, padrão), 'claro' ou 'escuro'. Vale para o app todo, mapa incluído. */
+export function lerAparencia() {
+  try {
+    const v = localStorage.getItem(CH_APAR);
+    if (v === 'claro' || v === 'escuro' || v === 'auto') return v;
+    const antigo = localStorage.getItem('rj-mapa');   // quem já tinha escolhido o mapa escuro/claro mantém a escolha
+    if (antigo === 'escuro' || antigo === 'claro') return antigo;
+  } catch (e) { /* sem armazenamento */ }
+  return 'auto';
+}
+const sistemaEscuro = () => { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } };
+export const escuroAgora = () => { const v = lerAparencia(); return v === 'escuro' || (v === 'auto' && sistemaEscuro()); };
+
+/** Luminância relativa (0 a 1) e contraste entre duas cores (1 a 21), como nas regras de acessibilidade (WCAG). */
+export function luz(c) { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const [r, g, b] = rgb(c); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }
+export function contraste(a, b) { const x = luz(a), y = luz(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+export const FUNDO_ESCURO = { sand: '#0D1517', sheet: '#131E21', mint: '#1E3237', line: '#2B4147', ink: '#E9F2F0', muted: '#93A9AB' };
+
+/** Cores do modo escuro: fundos neutros (iguais para todos os temas) e destaques tirados da cor do tema escolhido no admin. */
+export function coresEscuras(cfg = {}) {
   const c = coresDe(cfg);
-  for (const k of ['teal', 'teal2', 'mint', 'coral', 'coral2', 'sand', 'line', 'ink', 'muted']) alvo.style.setProperty('--' + k, c[k]);
+  const clarear = (cor, min) => { let t = 0, o = cor; while (contraste(o, FUNDO_ESCURO.sheet) < min && t < 1) { t += 0.05; o = misturar(cor, '#ffffff', t); } return o; };
+  // botões e blocos coloridos: a cor do tema, clareada só se ficar escura demais para aparecer no fundo escuro
+  const teal = contraste(c.teal, FUNDO_ESCURO.sheet) < 1.9 ? clarear(c.teal, 1.9) : c.teal;
+  return { ...c, ...FUNDO_ESCURO, teal, teal2: misturar(teal, '#ffffff', 0.14), coral: clarear(c.coral, 4.5), coral2: clarear(c.coral2, 4.5), on: clarear(c.teal2 || c.teal, 5.2) };
+}
+
+let ultimaCfg = {};
+export function aplicarTema(cfg = {}, alvo = document.documentElement) {
+  ultimaCfg = cfg;
+  const escuro = alvo === document.documentElement && escuroAgora();
+  const c = escuro ? coresEscuras(cfg) : { ...coresDe(cfg), on: coresDe(cfg).teal };
+  for (const k of ['teal', 'teal2', 'mint', 'coral', 'coral2', 'sand', 'line', 'ink', 'muted', 'on']) alvo.style.setProperty('--' + k, c[k]);
+  if (alvo === document.documentElement) document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', c.teal);
+  if (meta) meta.setAttribute('content', escuro ? FUNDO_ESCURO.sand : c.teal);
   if (cfg.nome) {
     document.querySelectorAll('.brandchip').forEach((e) => { e.textContent = cfg.nome; });
     if (document.title.startsWith('Rota Justa')) document.title = document.title.replace('Rota Justa', cfg.nome);
   }
 }
+
+/** Troca a aparência ('auto' | 'claro' | 'escuro'), reaplica as cores e avisa o mapa. */
+export function definirAparencia(v) {
+  try { localStorage.setItem(CH_APAR, v === 'claro' || v === 'escuro' ? v : 'auto'); } catch (e) { /* ignora */ }
+  aplicarTema(ultimaCfg);
+  window.dispatchEvent(new CustomEvent('rj-aparencia', { detail: { escuro: escuroAgora() } }));
+}
+// no modo automático, acompanha o celular quando ele muda de claro para escuro (ex.: à noite)
+try {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (lerAparencia() === 'auto') { aplicarTema(ultimaCfg); window.dispatchEvent(new CustomEvent('rj-aparencia', { detail: { escuro: escuroAgora() } })); }
+  });
+} catch (e) { /* navegador antigo */ }
 
 export function configLocal() {
   try { return JSON.parse(localStorage.getItem(CACHE) || '{}'); } catch (e) { return {}; }
