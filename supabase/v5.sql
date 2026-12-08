@@ -1,53 +1,32 @@
--- ===================== Rota Justa v5 =====================
--- Motoristas online no mapa do passageiro, locais favoritos. Seguro para rodar de novo.
--- Rode DEPOIS de v3.sql e v4.sql.
-
--- ---------- Motoristas online por perto (anônimo) ----------
--- Devolve só posições aproximadas (cerca de 100 m) e sem identificar ninguém: sem nome, sem id, sem placa.
--- Só entra quem está aprovado, online, com sinal dos últimos 2 minutos e livre (sem corrida em andamento).
-create or replace function public.motoristas_proximos(p_lat double precision, p_lng double precision, p_raio_km double precision default 12)
-returns table (lat double precision, lng double precision)
-language plpgsql stable security definer set search_path = public as $$
-declare v_raio double precision := least(greatest(coalesce(p_raio_km, 12), 1), 25);
-begin
-  if auth.uid() is null then raise exception 'Entre na sua conta'; end if;
-  if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then
-    raise exception 'Local inválido';
-  end if;
-  return query
-    select round(m.lat::numeric, 3)::double precision, round(m.lng::numeric, 3)::double precision
-    from public.motoristas m
-    where m.status = 'aprovado' and m.online
-      and m.lat is not null and m.lng is not null
-      and m.loc_atualizada_em > now() - interval '2 minutes'
-      and public.haversine_km(p_lat, p_lng, m.lat, m.lng) <= v_raio
-      and not exists (select 1 from public.corridas c where c.motorista_id = m.id and c.status in ('aceita', 'chegou', 'em_andamento'))
-    order by public.haversine_km(p_lat, p_lng, m.lat, m.lng)
-    limit 40;
-end $$;
-revoke all on function public.motoristas_proximos(double precision, double precision, double precision) from public, anon, authenticated;
-grant execute on function public.motoristas_proximos(double precision, double precision, double precision) to authenticated;
-
--- ---------- Locais favoritos (Casa, Trabalho, outros) ----------
-create table if not exists public.locais_favoritos (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  rotulo text not null check (char_length(trim(rotulo)) between 1 and 24),
-  nome text not null check (char_length(trim(nome)) between 1 and 160),
-  lat double precision not null check (lat between -90 and 90),
-  lng double precision not null check (lng between -180 and 180),
-  criado_em timestamptz not null default now(),
-  unique (user_id, rotulo)
+-- Rota Justa v5: favoritos privados por usuário. Execute após v4.sql no Supabase SQL Editor.
+create table if not exists public.enderecos_favoritos (
+ id uuid primary key default gen_random_uuid(), usuario_id uuid not null references public.profiles(id) on delete cascade,
+ tipo text not null check (tipo in ('casa','trabalho','outro')), rotulo text not null default '', nome text not null,
+ lat double precision not null check (lat between -90 and 90), lng double precision not null check (lng between -180 and 180),
+ cidade text, criado_em timestamptz not null default now(),
+ constraint favoritos_rotulo_check check (length(rotulo)<=40), constraint favoritos_nome_check check (length(nome) between 1 and 180)
 );
-alter table public.locais_favoritos enable row level security;
-drop policy if exists fav_ler on public.locais_favoritos;
-create policy fav_ler on public.locais_favoritos for select to authenticated using (user_id = auth.uid());
-drop policy if exists fav_criar on public.locais_favoritos;
-create policy fav_criar on public.locais_favoritos for insert to authenticated
-  with check (user_id = auth.uid() and (select count(*) from public.locais_favoritos f where f.user_id = auth.uid()) < 10);
-drop policy if exists fav_mudar on public.locais_favoritos;
-create policy fav_mudar on public.locais_favoritos for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-drop policy if exists fav_apagar on public.locais_favoritos;
-create policy fav_apagar on public.locais_favoritos for delete to authenticated using (user_id = auth.uid());
-revoke all on public.locais_favoritos from anon, authenticated;
-grant select, insert, update, delete on public.locais_favoritos to authenticated;
+create index if not exists favoritos_usuario_idx on public.enderecos_favoritos(usuario_id, criado_em);
+alter table public.enderecos_favoritos enable row level security;
+revoke all on public.enderecos_favoritos from anon, authenticated;
+grant select on public.enderecos_favoritos to authenticated;
+drop policy if exists favoritos_dono_select on public.enderecos_favoritos;
+create policy favoritos_dono_select on public.enderecos_favoritos for select to authenticated using (usuario_id=auth.uid());
+create or replace function public.salvar_favorito(p_tipo text,p_rotulo text,p_nome text,p_lat double precision,p_lng double precision,p_cidade text default null) returns uuid
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_id uuid; v_uid uuid:=auth.uid(); v_tipo text:=case when p_tipo in ('casa','trabalho') then p_tipo else 'outro' end;
+begin
+ if v_uid is null then raise exception 'Faça login para salvar favoritos'; end if;
+ if p_nome is null or length(trim(p_nome)) not between 1 and 180 or p_lat not between -90 and 90 or p_lng not between -180 and 180 then raise exception 'Endereço inválido'; end if;
+ if v_tipo in ('casa','trabalho') then delete from public.enderecos_favoritos where usuario_id=v_uid and tipo=v_tipo;
+ elsif (select count(*) from public.enderecos_favoritos where usuario_id=v_uid and tipo='outro')>=8 then raise exception 'Limite de 8 favoritos adicionais'; end if;
+ insert into public.enderecos_favoritos(usuario_id,tipo,rotulo,nome,lat,lng,cidade) values(v_uid,v_tipo,left(coalesce(p_rotulo,''),40),trim(p_nome),p_lat,p_lng,nullif(left(coalesce(p_cidade,''),100),'')) returning id into v_id;
+ return v_id;
+end $$;
+create or replace function public.apagar_favorito(p_id uuid) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare n integer; begin if auth.uid() is null then raise exception 'Faça login'; end if; delete from public.enderecos_favoritos where id=p_id and usuario_id=auth.uid(); get diagnostics n=row_count; return n=1; end $$;
+revoke all on function public.salvar_favorito(text,text,text,double precision,double precision,text) from public,anon;
+revoke all on function public.apagar_favorito(uuid) from public,anon;
+grant execute on function public.salvar_favorito(text,text,text,double precision,double precision,text) to authenticated;
+grant execute on function public.apagar_favorito(uuid) to authenticated;

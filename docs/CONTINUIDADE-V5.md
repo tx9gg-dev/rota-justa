@@ -46,3 +46,22 @@ Teste `tests/favoritos.mjs` cobre fallback local, substituição de Casa, limite
 A versão 6 acrescenta a integração de navegação do motorista à interface: cálculo de rota OSRM com steps, orientação visual e por voz, avanço de manobras conforme GPS, tentativa de recálculo ao sair da rota, controle de centralização e Wake Lock opcional. O rastreamento existente do motorista continua atualizando a tabela `motoristas` periodicamente enquanto online; o passageiro interpola o marcador com os pontos recebidos. Foram adicionadas preferências no perfil de passageiro e motorista e refinamento visual dos cartões e do painel de navegação. Não exige nova migração SQL.
 
 Limitações: serviço OSRM público sem SLA; GPS e Wake Lock dependem de permissões e suporte do navegador; rastreamento em segundo plano com PWA não é garantido; requer app nativo/Capacitor para operação confiável com tela bloqueada. Playwright não está instalado neste ambiente, então os testes E2E visuais não foram executados.
+
+## Atualização v6.1 — nova entrada do passageiro (08/12/2026)
+
+**Feito**
+- Tela inicial refeita: saudação + cartão com dois campos, **Embarque** e **Para onde** (sem abas), ligados por um trilho com bolinha e pino. O campo ativo fica destacado; o 📍 do Embarque usa a localização do celular (e já vem preenchido se a permissão já foi dada).
+- Busca **ao digitar** (espera 0,5 s parado, sem refazer a tela e sem perder o cursor). Enter também busca. Botão × limpa o destino.
+- **Número da casa:** "Rua das Flores 120" ou "Av. Brasil, 1500, Jandaia" faz busca estruturada (rua + número); o número exato vem primeiro. Se o mapa não tiver o número, mostra a rua com o número digitado e o aviso "posição aproximada do número" (o passageiro ajusta o ponto no mapa na tela do preço). Função `separarNumero` em `site/shared/geo.js`.
+- Escolher o embarque leva o foco direto para "Para onde". Voltar da tela do preço mantém o que foi digitado.
+- Favoritos viraram chips horizontais (Casa, Trabalho…) com "Gerenciar lugares salvos"; atalhos "Escolher no mapa" e "Preços por cidade".
+- Testes: `tests/unit-busca.mjs` (novo), `tests/home-visual.mjs` (novo, interação + capturas), `tests/smoke.mjs` atualizado para o novo layout.
+
+**Validado**: unit, unit-nav, unit-busca, favoritos, nav-runtime, admin-smoke, smoke (Playwright/Chromium) e home-visual — todos aprovados; `node --check` em todos os JS.
+
+**Pendências**
+1. Testar com GPS real e no Android/iOS (teclado aberto com a folha de baixo).
+2. A busca depende do Nominatim/Photon públicos (limite de uso); em produção, usar geocodificador próprio via Edge Function.
+3. Aplicar `supabase/v5.sql` e rodar o teste SQL (psql não existe neste ambiente).
+4. Evoluir o visual das telas de corrida e do motorista no mesmo estilo (cartões, trilho, chips).
+5. O tema escuro do app inteiro citado no resumo não está neste ZIP (só o mapa claro/escuro) — confirmar com a versão certa.

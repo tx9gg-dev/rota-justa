@@ -130,24 +130,61 @@ function lugarPhoton(f) {
   return { nome, sub, tipo: poi ? tipoDe(o.osm_value) : '', cidade: o.city || o.county || '', lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], semNumero: !poi && !!via && !o.housenumber };
 }
 
-/** Busca de endereços E lugares (mercado, farmácia, praça...). Junta duas fontes, tira repetidos e ordena por distância. */
+const TIPO_VIA = /^(rua|r|avenida|av|travessa|tv|alameda|al|rodovia|estrada|praça|praca|largo|beco|via)\.?$/i;
+
+/**
+ * Separa "Rua Tal 123" ou "Av. Brasil, 1500, Jandaia" em { rua, num, cidade }.
+ * Devolve null quando não há número de casa (ex.: "Rua 15 de Novembro" é só o nome da rua).
+ */
+export function separarNumero(q) {
+  const t = String(q || '').trim().replace(/\s+/g, ' ');
+  const m = t.match(/^(.+?)[\s,]+(?:n[º°o.]*\s*)?(\d{1,5}[a-z]?)(?:\s*,\s*(.+))?$/i);
+  if (!m) return null;
+  const rua = m[1].replace(/[,\s]+$/, '');
+  if (rua.length < 3 || !/[a-zà-ú]/i.test(rua) || TIPO_VIA.test(rua) || /\b(de|do|da|dos|das)$/i.test(rua)) return null;
+  return { rua, num: m[2].toUpperCase(), cidade: (m[3] || '').trim() };
+}
+
+/** Busca de endereços E lugares (mercado, farmácia, praça...). Junta as fontes, tira repetidos e ordena.
+ *  Se a pessoa digitar o número da casa ("Rua Tal 123"), procura o número exato primeiro; se o mapa não tiver
+ *  esse número, mostra a rua com o número digitado e posição aproximada (aprox: true). */
 export async function buscarLugares(q, { perto = CENTER } = {}) {
   const d = 0.3;
   const vb = `${perto[1] - d},${perto[0] + d},${perto[1] + d},${perto[0] - d}`;
-  const [n, p] = await Promise.allSettled([
+  const sep = separarNumero(q);
+  const estruturada = sep
+    ? getJson(`${NOM}/search?format=json&addressdetails=1&countrycodes=br&limit=6&accept-language=pt-BR&viewbox=${vb}&street=${encodeURIComponent(sep.num + ' ' + sep.rua)}${sep.cidade ? '&city=' + encodeURIComponent(sep.cidade) : ''}`)
+    : Promise.reject(new Error('sem número'));
+  const [n, p, e] = await Promise.allSettled([
     getJson(`${NOM}/search?format=json&addressdetails=1&countrycodes=br&limit=8&accept-language=pt-BR&viewbox=${vb}&q=${encodeURIComponent(q)}`),
-    getJson(`${PHOTON}?limit=8&lat=${perto[0]}&lon=${perto[1]}&q=${encodeURIComponent(q)}`),
+    getJson(`${PHOTON}?limit=8&lat=${perto[0]}&lon=${perto[1]}&q=${encodeURIComponent(sep ? sep.rua + ' ' + sep.num + (sep.cidade ? ' ' + sep.cidade : '') : q)}`),
+    estruturada,
   ]);
-  if (n.status === 'rejected' && p.status === 'rejected') throw new Error('sem busca');
+  if (n.status === 'rejected' && p.status === 'rejected' && e.status === 'rejected') throw new Error('sem busca');
   const todos = [
+    ...(e.status === 'fulfilled' ? e.value.map(lugarNominatim) : []),
     ...(p.status === 'fulfilled' ? (p.value.features || []).map(lugarPhoton) : []),
     ...(n.status === 'fulfilled' ? n.value.map(lugarNominatim) : []),
   ].filter((r) => r.nome && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+  const temNum = (r) => !!sep && new RegExp(`(^|[^0-9])${sep.num}\\s*$`, 'i').test(r.nome.split(' · ')[0]);
   const vistos = [];
   const unicos = todos.filter((r) => {
     const ja = vistos.some((v) => hav([v.lat, v.lng], [r.lat, r.lng]) < 0.06 && (norm(v.nome) === norm(r.nome) || norm(v.nome).includes(norm(r.nome)) || norm(r.nome).includes(norm(v.nome))));
     if (!ja) vistos.push(r);
     return !ja;
   });
-  return unicos.sort((a, b) => hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng])).slice(0, 8);
+  // número exato primeiro; depois as mais perto
+  const ordem = (r) => (temNum(r) ? 0 : 1);
+  const lista = unicos.sort((a, b) => ordem(a) - ordem(b) || hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng])).slice(0, 8);
+  if (sep && !lista.some(temNum)) {
+    // o mapa não tem esse número: usa a rua mais parecida, com o número digitado, e avisa que é aproximado
+    const rua = lista.find((r) => norm(r.nome).includes(norm(sep.rua).replace(TIPO_PREFIXO, '')) || norm(sep.rua).includes(norm(r.nome.split(',')[0])));
+    if (rua) {
+      const base = rua.nome.split(',')[0];
+      lista.unshift({ ...rua, nome: `${base}, ${sep.num}`, semNumero: false, aprox: true });
+      if (lista.length > 8) lista.pop();
+    }
+  }
+  return lista;
 }
+const TIPO_PREFIXO = /^(rua|avenida|av|travessa|alameda|rodovia|estrada)\s+/;

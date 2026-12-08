@@ -6,17 +6,13 @@ const motFlag = flag('mockMot', 'nenhum');
 const online = flag('mockOnline', 'nao') === 'sim';
 const comPedido = flag('mockPedidos', 'nao') === 'sim';
 
-const frotaOn = flag('mockFrota', 'nao') === 'sim';
-const corridaFlag = flag('mockCorrida', 'nao');
-const db = { corrida: null, favs: [] };
-const COR = () => ({ id: 'c9', status: corridaFlag, passageiro_id: 'u1', motorista_id: 'u1', preco: 13.8, pagamento: 'pix', origem_nome: 'Rua Origem', origem_lat: -23.6, origem_lng: -51.64, destino_nome: 'Rua Destino', destino_lat: -23.59, destino_lng: -51.63 });
+const db = { corrida: null };
 const TARIFAS = [
   { cidade: 'Maringá', lat: -23.4205, lng: -51.9331, base: 95, raio_km: 8, km_extra: 2.2, ativa: true },
   { cidade: 'Cambira', lat: -23.5847, lng: -51.5736, base: 38, raio_km: 4, km_extra: 2.2, ativa: true },
 ];
 
 function run(q) {
-  if (q.table === 'locais_favoritos' && q.op === 'insert') { db.favs.push({ id: 'f' + db.favs.length, criado_em: new Date().toISOString(), ...q.vals }); return { data: null, error: null }; }
   if (q.op !== 'select') return { data: null, error: null };
   switch (q.table) {
     case 'profiles': return { data: { id: 'u1', role, nome: 'Tiago Silva', foto_url: null } };
@@ -25,12 +21,9 @@ function run(q) {
     case 'corrida_codigos': return { data: { codigo: '4821' } };
     case 'motoristas':
       if (motFlag === 'nenhum') return { data: null };
-      return { data: { id: 'u1', status: motFlag, veiculo_modelo: 'Onix', veiculo_cor: 'Prata', placa: 'ABC1D23', online, nota_media: 5, total_corridas: 0, lat: -23.61, lng: -51.65 } };
+      return { data: { id: 'u1', status: motFlag, veiculo_modelo: 'Onix', veiculo_cor: 'Prata', placa: 'ABC1D23', online, nota_media: 5, total_corridas: 0 } };
     case 'motoristas_docs': return { data: null };
-    case 'locais_favoritos': return { data: db.favs };
     case 'corridas':
-      if (corridaFlag !== 'nao' && (q.f.passageiro_id || q.f.motorista_id) && !q.f.status) return { data: [COR()] };
-      if (corridaFlag !== 'nao' && q.f.id) return { data: COR() };
       if (q.f.id && db.corrida) return { data: db.corrida };
       if (q.f.status === 'buscando' && comPedido) return { data: [{ id: 'p1', status: 'buscando', preco: 103, pagamento: 'pix', origem_nome: 'Centro', origem_lat: -23.6, origem_lng: -51.64, destino_nome: 'Rua Longe', destino_lat: -23.5, destino_lng: -51.95, cidade_destino: 'Maringá', dividida: false }] };
       return { data: q.single ? null : [] };
@@ -44,7 +37,7 @@ function builder(table) {
     select() { return b; }, in() { return b; }, order() { return b; }, limit() { return b; }, gte() { return b; },
     eq(k, v) { q.f[k] = v; return b; },
     maybeSingle() { q.single = true; return b; }, single() { q.single = true; return b; },
-    update() { q.op = 'update'; return b; }, upsert() { q.op = 'upsert'; return b; }, insert(v) { q.op = 'insert'; q.vals = v; return b; },
+    update() { q.op = 'update'; return b; }, upsert() { q.op = 'upsert'; return b; }, insert() { q.op = 'insert'; return b; },
     then(res, rej) { return Promise.resolve(run(q)).then((r) => ({ error: null, ...r })).then(res, rej); },
   };
   return b;
@@ -72,7 +65,6 @@ export function createClient() {
         };
         return { data: 'c1', error: null };
       }
-      if (nome === 'motoristas_proximos') return { data: frotaOn ? [{ lat: -23.601, lng: -51.641 }, { lat: -23.605, lng: -51.645 }] : [], error: null };
       if (nome === 'ajuste_agora') return { data: { pct: 0, motivos: [], teto: 20 }, error: null };
       return { data: true, error: null };
     },
