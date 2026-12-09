@@ -34,17 +34,17 @@ function vetorial() {
 /** O estilo escuro do OpenFreeMap deixa as ruas quase invisíveis: aqui clareamos ruas, textos e fundo. */
 function clarearEscuro(g) {
   try {
-    const rua = (id) => (/motorway|trunk|primary/.test(id) ? '#c3cfd5' : /secondary|tertiary/.test(id) ? '#a4b4bc' : '#8497a1');
+    const rua = (id) => (/motorway|trunk|primary/.test(id) ? '#d8e2e7' : /secondary|tertiary/.test(id) ? '#b9c8cf' : '#9db1bb');
     for (const l of g.getStyle().layers) {
       const id = l.id || '', sl = l['source-layer'] || '';
       try {
-        if (l.type === 'background') g.setPaintProperty(id, 'background-color', '#27323a');
+        if (l.type === 'background') g.setPaintProperty(id, 'background-color', '#334149');
         else if (l.type === 'line' && sl === 'transportation' && !/rail|ferry|aerial|ski|cable/.test(id)) {
-          g.setPaintProperty(id, 'line-color', /casing|outline/.test(id) ? '#1a2227' : rua(id));
-        } else if (l.type === 'fill' && sl === 'building') g.setPaintProperty(id, 'fill-color', '#34424b');
-        else if (l.type === 'fill' && sl === 'water') g.setPaintProperty(id, 'fill-color', '#1a3946');
-        else if (l.type === 'fill' && /landcover|landuse|park/.test(sl + id)) g.setPaintProperty(id, 'fill-color', '#2d3b38');
-        else if (l.type === 'symbol') { g.setPaintProperty(id, 'text-color', '#e1e8eb'); g.setPaintProperty(id, 'text-halo-color', '#1b2327'); g.setPaintProperty(id, 'text-halo-width', 1.4); }
+          g.setPaintProperty(id, 'line-color', /casing|outline/.test(id) ? '#232e34' : rua(id));
+        } else if (l.type === 'fill' && sl === 'building') g.setPaintProperty(id, 'fill-color', '#3f4f59');
+        else if (l.type === 'fill' && sl === 'water') g.setPaintProperty(id, 'fill-color', '#25495a');
+        else if (l.type === 'fill' && /landcover|landuse|park/.test(sl + id)) g.setPaintProperty(id, 'fill-color', '#36473f');
+        else if (l.type === 'symbol') { g.setPaintProperty(id, 'text-color', '#eef3f5'); g.setPaintProperty(id, 'text-halo-color', '#222c32'); g.setPaintProperty(id, 'text-halo-width', 1.4); }
       } catch (e) { /* camada sem essa propriedade */ }
     }
   } catch (e) { /* estilo ainda não carregou */ }

@@ -1,0 +1,120 @@
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const aqui = dirname(fileURLToPath(import.meta.url));
+const tmp = join(aqui, '..', '.tmp-smoke');
+rmSync(tmp, { recursive: true, force: true });
+mkdirSync(tmp, { recursive: true });
+cpSync(join(aqui, '..', 'site'), tmp, { recursive: true });
+const cfg = join(tmp, 'shared', 'config.js');
+writeFileSync(cfg, readFileSync(cfg, 'utf8').replace('https://SEU-PROJETO.supabase.co', 'https://teste.supabase.co'));
+const mock = readFileSync(join(aqui, 'mock-supabase.js'), 'utf8');
+
+const cabecalhos = {};
+readFileSync(join(aqui, '..', 'site', '_headers'), 'utf8').split('\n\n')[0].split('\n').slice(1).forEach((l) => { const i = l.indexOf(':'); if (i > 0) cabecalhos[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
+delete cabecalhos['Strict-Transport-Security']; delete cabecalhos['Cross-Origin-Resource-Policy'];
+cabecalhos['Content-Security-Policy'] = cabecalhos['Content-Security-Policy'].replace('; upgrade-insecure-requests', '');
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = createServer((req, res) => {
+  let p = req.url.split('?')[0];
+  if (p.endsWith('/')) p += 'index.html';
+  try { res.writeHead(200, { ...cabecalhos, 'content-type': tipos[extname(p)] || 'text/plain' }); res.end(readFileSync(join(tmp, p))); }
+  catch { res.writeHead(404); res.end('x'); }
+}).listen(0);
+const base = `http://localhost:${srv.address().port}`;
+
+const b = await chromium.launch();
+async function pagina(flags = {}) {
+  const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, deviceScaleFactor: 2 });
+  await ctx.grantPermissions(['geolocation']); await ctx.setGeolocation({ latitude: -23.6, longitude: -51.65 });
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(e.message));
+  await p.addInitScript((f) => Object.entries(f).forEach(([k, v]) => localStorage.setItem(k, v)), flags);
+  await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
+  await p.route('**/cdnjs.cloudflare.com/**', (r) => r.abort());
+  await p.route('**/router.project-osrm.org/**', (r) => r.abort());
+  await p.route('**/photon.komoot.io/**', (r) => r.abort());
+  await p.route('https://nominatim.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  return { p, erros };
+}
+const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
+const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('#sheet')).transform).m42);
+
+// A. tela de início (hub): pedir corrida no topo, últimas corridas, abas Corridas e Conta
+{
+  const { p, erros } = await pagina({ mockHist: 'sim' });
+  await p.goto(base + '/');
+  await p.waitForSelector('.hub-pedir');
+  await p.waitForSelector('.viagem');
+  assert.equal(await p.locator('.viagem').count(), 3, 'últimas corridas no início');
+  assert.match(await texto(p, '#sheet'), /Mercado Central/);
+  await p.screenshot({ path: '/tmp/hub-1-inicio.png' });
+  // pedir de novo leva direto ao preço
+  await p.click('[data-act=pedir-de-novo][data-i="0"]');
+  await p.waitForSelector('#bChamar');
+  assert.match(await texto(p, '#sheet'), /Mercado Central/);
+  await p.click('[data-act=voltar-destino]');
+  await p.waitForSelector('[data-act=trocar-origem]');
+  await p.click('[data-act=inicio]');            // "‹ Início" na tela de pedido
+  await p.waitForSelector('.hub-pedir');
+  await p.click('[data-act=hub-aba][data-v=corridas]');
+  await p.waitForSelector('text=Suas corridas');
+  await p.screenshot({ path: '/tmp/hub-2-corridas.png' });
+  await p.click('[data-act=recibo][data-i="1"]');
+  assert.match(await texto(p, '#sheet'), /Farmácia Popular/);
+  await p.click('[data-act=recibo-voltar]');
+  await p.waitForSelector('text=Suas corridas');   // volta para a aba Corridas
+  await p.click('[data-act=hub-aba][data-v=conta]');
+  await p.waitForSelector('.hub-conta');
+  await p.screenshot({ path: '/tmp/hub-3-conta.png' });
+  // desligar a tela nova volta para a tela antiga (teste reversível)
+  await p.click('[data-act=p-hub]');
+  await p.waitForSelector('[data-act=trocar-origem]');
+  assert.equal(await p.locator('.hub-tabs').count(), 0);
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('rj-pref')).hub), false);
+  assert.equal(await p.locator('[data-act=inicio]').count(), 0, 'sem botão Início quando o teste está desligado');
+  assert.deepEqual(erros, []);
+  console.log('ok A: tela de início (hub), pedir de novo, corridas, conta e desligar o teste');
+}
+
+// B. painel arrastável: segurar a barrinha e puxar para baixo esconde (mais mapa); puxar para cima abre
+{
+  const { p, erros } = await pagina({ mockHist: 'sim', 'rj-pref': JSON.stringify({ hub: false }) });
+  await p.goto(base + '/');
+  await p.waitForSelector('[data-act=trocar-origem]');
+  assert.equal(await ty(p), 0);
+  const r = await p.locator('#sheet').boundingBox();
+  const x = r.x + r.width / 2, y = r.y + 10;      // a barrinha
+  await p.screenshot({ path: '/tmp/folha-1-aberta.png' });
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + 60, { steps: 5 }); await p.mouse.move(x, y + 220, { steps: 8 });
+  assert.ok(await ty(p) > 100, 'acompanha o dedo');
+  await p.mouse.up(); await p.waitForTimeout(450);
+  assert.ok(await p.evaluate(() => document.querySelector('#sheet').classList.contains('min')), 'ficou recolhida');
+  const baixo = await ty(p);
+  assert.ok(baixo > 150, 'desceu: ' + baixo);
+  // ainda dá para ver o campo de embarque
+  const emb = await p.locator('.emb').boundingBox();
+  assert.ok(emb.y + emb.height <= 800, 'embarque continua visível');
+  await p.screenshot({ path: '/tmp/folha-2-recolhida.png' });
+  // arrastar para cima abre
+  const r2 = await p.locator('#sheet').boundingBox();
+  await p.mouse.move(x, r2.y + 10); await p.mouse.down(); await p.mouse.move(x, r2.y - 120, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(450);
+  assert.equal(Math.round(await ty(p)), 0, 'abriu de volta');
+  // toque na barrinha alterna; escrever num campo abre
+  await p.mouse.click(x, y); await p.waitForTimeout(450);
+  assert.ok(await ty(p) > 150, 'toque recolhe');
+  await p.evaluate(() => document.querySelector('#qDest').focus()); await p.waitForTimeout(450);
+  assert.equal(Math.round(await ty(p)), 0, 'ao escrever o painel abre');
+  // trocar de tela abre o painel
+  await p.mouse.click(x, y); await p.waitForTimeout(400);
+  await p.click('[data-act=trocar-origem]', { force: true }).catch(() => {});
+  assert.deepEqual(erros, []);
+  console.log('ok B: painel arrastável (recolhe, abre, toque e foco)');
+}
+await b.close(); srv.close();

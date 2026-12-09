@@ -43,3 +43,11 @@
 - Banco: `supabase/v6.sql` (testado em PostgreSQL real: SEGURANCA OK, V5 OK, V6 OK). Não testado em celular/Supabase reais.
 - v6.1: tela inicial limpa (sem abas, sem Centro automático; embarque = Minha localização, busca grande, mapa).
 - v6.2: acabamento visual premium (sombras, cantos, degradês, tipografia).
+
+## v10.2 (teste: tela de início, painel arrastável, mapa escuro mais claro)
+- **Mapa escuro mais claro**: fundo, ruas, prédios, água, parques e textos clareados um pouco (estilo vetorial e mapa de imagens de reserva). Só mudou `clarearEscuro` em `site/shared/map.js` e dois valores no `style.css`.
+- **Nova tela de início do passageiro (teste, estilo app de corrida)**: depois do login abre a tela com 3 abas embaixo — **Início** (botão grande "Para onde vamos?", seus lugares, cartões, últimas corridas com "Pedir de novo"), **Corridas** (lista completa e recibo) e **Conta** (perfil, ajustes, tema escuro, sair). O pedido de corrida continua sendo a tela de antes; ela ganhou o botão "‹ Início".
+- **Reversível**: em Ajustes (ou Conta) o botão "Nova tela de início (teste)" liga/desliga. Desligado, o app abre direto na tela de pedido, como na v10.1. Para sair do teste de vez, troque `hub: true` por `hub: false` em `PREF_PADRAO` (`site/passageiro/app.js`).
+- **Painel arrastável**: segure a barrinha do topo do painel e puxe para baixo — o painel desce e deixa só o campo de Embarque aparecendo (mais mapa); puxe para cima ou toque na barrinha para abrir. Escrever num campo abre sozinho. Vale para pedido, preço e corrida.
+- Testes: `tests/hub-folha.mjs` (novo), `tests/smoke.mjs` e mock atualizados.
+- Pendente: testar o arrastar com o dedo em celular real (iOS e Android) e ver o mapa escuro com tiles de verdade.

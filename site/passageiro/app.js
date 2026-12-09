@@ -17,7 +17,7 @@ const PAG = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Din
 const ORIGEM_PADRAO = { nome: 'Centro de ' + CIDADE_BASE, lat: CENTER[0], lng: CENTER[1] };
 
 /* preferências do aparelho (Ajustes) */
-const PREF_PADRAO = { pay: 'pix', carros: true };
+const PREF_PADRAO = { pay: 'pix', carros: true, hub: true };
 function lerPref() {
   try { return { ...PREF_PADRAO, ...JSON.parse(localStorage.getItem('rj-pref') || '{}') }; } catch (e) { return { ...PREF_PADRAO }; }
 }
@@ -132,6 +132,7 @@ const TELAS = {
   },
 
   corrida: { html: htmlCorrida },
+  inicio: { full: true, html: htmlInicio },
   ajustes: { full: true, html: htmlAjustes },
   chat: { html: () => chat.html(S.motPerfil ? S.motPerfil.nome.split(' ')[0] : 'Motorista') },
   denunciar: { html: htmlDenunciar },
@@ -181,12 +182,55 @@ async function atualizarAjuste() {
   } catch (e) { /* sem ajuste: vale o preço base */ }
 }
 
+/* ------------------------------------------------------------------ tela de início (hub, estilo app de corrida) */
+const telaInicial = () => (S.pref.hub ? 'inicio' : 'home');
+const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+function viagemHtml(h, i, mostrarBotao = true) {
+  return `<div class="viagem"><button class="main" data-act="recibo" data-i="${i}"><span class="ic">🚗</span><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${brl(h.preco)} · ${PAG[h.pagamento]}</small></span></button>${mostrarBotao ? `<button class="de-novo" data-act="pedir-de-novo" data-i="${i}">Pedir de novo</button>` : ''}</div>`;
+}
+function htmlInicio() {
+  const aba = S.hubAba || 'inicio';
+  const p = S.perfil || {};
+  const top = `<div class="hub-top"><div><small>${saudacao()}</small><h2>${esc(primeiroNome())}</h2></div><button class="hub-av" data-act="hub-aba" data-v="conta" aria-label="Minha conta">${avatar(p, 46)}</button></div>`;
+  let corpo = '';
+  if (aba === 'inicio') {
+    const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
+    corpo = `${aviso}<button class="hub-pedir" data-act="pedir"><span class="lupa">⌕</span><span><small>Pedir corrida</small><b>Para onde vamos?</b></span><i>›</i></button>
+      ${chipBox(false)}
+      ${S.favs.length ? `<h4>Seus lugares</h4>${blocoFavs()}` : `<button class="hub-add" data-act="ajustes">⭐ Salve Casa e Trabalho para pedir com um toque</button>`}
+      <div class="hub-cards">
+        <div class="hub-card c1"><b>🔒 Preço fechado</b><span>O valor que você vê é o que paga, mesmo com trânsito.</span></div>
+        <div class="hub-card c2"><b>🛡 Viagem segura</b><span>Placa e foto do motorista e link para compartilhar a corrida.</span></div>
+      </div>
+      <div class="hub-sec"><h4>Últimas corridas</h4>${S.historico.length > 3 ? '<button class="linkbtn" style="margin:0" data-act="hub-aba" data-v="corridas">Ver tudo</button>' : ''}</div>
+      ${S.historico.length ? S.historico.slice(0, 3).map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Suas corridas finalizadas aparecem aqui, para pedir de novo com um toque.</p>'}`;
+  } else if (aba === 'corridas') {
+    corpo = `<h3>Suas corridas</h3>${S.historico.length ? S.historico.map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Quando você fizer uma corrida, ela aparece aqui com o recibo.</p>'}`;
+  } else {
+    const tg = (on, act) => `<button class="tgl ${on ? 'on' : ''}" data-act="${act}" aria-label="alternar"></button>`;
+    corpo = `<div class="hub-conta">${avatar(p, 84)}<b>${esc(p.nome)}</b><small>Passageiro</small></div>
+      <button class="mrow" data-act="perfil"><span class="ic">👤</span><span><b>Meu perfil</b><small>Nome, celular e contato de emergência</small></span><em>›</em></button>
+      <button class="mrow" data-act="ajustes"><span class="ic">⚙️</span><span><b>Ajustes e lugares favoritos</b><small>Mapa, sons, pagamento e avisos</small></span><em>›</em></button>
+      <div class="mrow nolink"><span class="ic">🌙</span><span><b>Tema escuro</b></span>${tg(lerModo(), 'p-escuro')}</div>
+      <div class="mrow nolink"><span class="ic">🧪</span><span><b>Nova tela de início</b><small>Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
+      <button class="mrow sair" data-act="sair"><span class="ic">🚪</span><span><b>Sair da conta</b></span></button>`;
+  }
+  const tab = (v, ic, nome) => `<button class="${aba === v ? 'on' : ''}" data-act="hub-aba" data-v="${v}"><i>${ic}</i>${nome}</button>`;
+  return `<div class="hub">${top}${corpo}</div><nav class="hub-tabs">${tab('inicio', '🏠', 'Início')}${tab('corridas', '🕘', 'Corridas')}${tab('conta', '👤', 'Conta')}</nav>`;
+}
+async function carregarHist() {
+  if (!sb || !S.uid) return;
+  const { data } = await sb.from('corridas').select('*').eq('passageiro_id', S.uid).eq('status', 'finalizada').order('criado_em', { ascending: false }).limit(20);
+  S.historico = data || [];
+  if (S.tela === 'inicio') render();
+}
+
 function htmlHome() {
   const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
   const ep = estadoPush();
   const dica = (ep === 'inativo' || ep === 'ios-instalar') && !dicaPushNao()
     ? `<div class="note">🔔 ${ep === 'inativo' ? 'Ative os avisos para saber quando o motorista aceitar e chegar.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
-  return `<div class="hirow"><p class="hi">Oi, ${esc(primeiroNome())}</p>${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}${dica}
+  return `<div class="hirow">${S.pref.hub ? '<button class="hub-volta" data-act="inicio" aria-label="Voltar ao início">‹ Início</button>' : `<p class="hi">Oi, ${esc(primeiroNome())}</p>`}${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}${dica}
     <button class="emb" data-act="trocar-origem"><i class="dot"></i><span><small>Embarque</small><b>${S.origem.semGps ? 'Definir meu embarque' : esc(S.origem.nome)}</b></span><u>trocar</u></button>
     <div class="ai big"><input id="qDest" placeholder="Para onde vamos?" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
     ${listaLugares(S.bDest, 'pick-dest', true)}
@@ -446,8 +490,8 @@ function htmlPerfil() {
 
 function htmlRecibo() {
   const h = S.historico[S.recibo];
-  if (!h) return '<button class="back" data-act="perfil">‹ Voltar</button>';
-  return `<button class="back" data-act="perfil">‹ Voltar</button><h2>Recibo da corrida</h2>
+  if (!h) return '<button class="back" data-act="recibo-voltar">‹ Voltar</button>';
+  return `<button class="back" data-act="recibo-voltar">‹ Voltar</button><h2>Recibo da corrida</h2>
     <div class="receipt">
       <div class="rrow"><span>Número</span><b>#${esc(h.id.slice(0, 8))}</b></div>
       <div class="rrow"><span>Data</span><b>${fmtData(h.criado_em)}</b></div>
@@ -568,6 +612,7 @@ function htmlAjustes() {
     <div class="sec">Mapa e corrida</div>
     <div class="opc"><span>Tema escuro<small>App e mapa em cores escuras</small></span>${tg(escuro, 'p-escuro')}</div>
     <div class="opc" style="display:block"><span>Estilo do mapa<small>Detalhado, colorido, limpo ou satélite</small></span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
+    <div class="opc"><span>Nova tela de início (teste)<small>Início, corridas e conta. Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
     <div class="opc"><span>Mostrar carros online no mapa<small>Veja os motoristas perto de você</small></span>${tg(S.pref.carros, 'p-carros')}</div>
     <div class="opc"><span>Sons de aviso<small>Toca quando o motorista aceita</small></span>${tg(!emMudo(), 'p-som')}</div>
     <div class="opc" style="display:block"><span>Pagamento padrão</span><div class="seg" style="margin-top:8px">${Object.entries(PAG).map(([k, v]) => `<button class="${S.pref.pay === k ? 'on' : ''}" data-act="p-pay" data-v="${k}">${v}</button>`).join('')}</div></div>
@@ -614,11 +659,60 @@ function render() {
   pbtn.hidden = !S.perfil;
   if (S.perfil) pbtn.innerHTML = avatar(S.perfil, 40);
   const t = TELAS[S.tela] || TELAS.boot;
-  sheet.className = 'sheet' + (t.full ? ' full' : '');
-  sheet.innerHTML = t.html();
+  sheet.className = 'sheet' + (t.full ? ' full' : '') + (S.tela === 'inicio' ? ' hubsheet' : '');
+  sheet.innerHTML = (t.full ? '' : '<div class="alca" role="button" tabindex="0" aria-label="Recolher ou abrir o painel"></div>') + t.html();
+  posFolha(!!S.folhaMin && !t.full);
   desenhar();
 }
-function ir(tela) { S.tela = tela; render(); }
+function ir(tela) { S.tela = tela; S.folhaMin = false; render(); }
+
+/* ---- painel que o dedo arrasta: para baixo esconde (mais mapa), para cima abre ---- */
+function alturaVisivel() {
+  const alvo = sheet.querySelector('.emb') || sheet.querySelector('.hirow, h2');
+  const y = alvo ? alvo.offsetTop + alvo.offsetHeight + 16 : 90;
+  return Math.max(84, Math.min(y, sheet.offsetHeight - 40));
+}
+function posFolha(min) {
+  S.folhaMin = min;
+  sheet.classList.toggle('min', min);
+  sheet.style.transform = min ? `translateY(${Math.max(0, sheet.offsetHeight - alturaVisivel())}px)` : '';
+}
+(function arrastarFolha() {
+  let ini = null;
+  sheet.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.alca') || sheet.classList.contains('full')) return;
+    ini = { y: e.clientY, t: performance.now(), ult: e.clientY, tUlt: performance.now(), v: 0, mov: false, base: S.folhaMin ? Math.max(0, sheet.offsetHeight - alturaVisivel()) : 0 };
+    sheet.classList.add('arrastando');
+    try { e.target.setPointerCapture(e.pointerId); } catch (x) { /* ignora */ }
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    if (!ini) return;
+    const agora = performance.now();
+    ini.v = (e.clientY - ini.ult) / Math.max(1, agora - ini.tUlt);
+    ini.ult = e.clientY; ini.tUlt = agora;
+    const max = Math.max(0, sheet.offsetHeight - alturaVisivel());
+    const dy = Math.max(0, Math.min(max, ini.base + (e.clientY - ini.y)));
+    if (Math.abs(e.clientY - ini.y) > 5) ini.mov = true;
+    sheet.style.transform = `translateY(${dy}px)`;
+  });
+  const fim = (e) => {
+    if (!ini) return;
+    const max = Math.max(0, sheet.offsetHeight - alturaVisivel());
+    const dy = Math.max(0, Math.min(max, ini.base + (e.clientY - ini.y)));
+    sheet.classList.remove('arrastando');
+    let min;
+    if (!ini.mov) min = !S.folhaMin;                      // toque na barrinha: alterna
+    else if (Math.abs(ini.v) > 0.4) min = ini.v > 0;       // arrastada rápida: vai para o lado do gesto
+    else min = dy > max / 2;                              // devagar: fica do lado mais perto
+    ini = null;
+    posFolha(min);
+  };
+  sheet.addEventListener('pointerup', fim);
+  sheet.addEventListener('pointercancel', fim);
+  sheet.addEventListener('keydown', (e) => { if (e.target.classList && e.target.classList.contains('alca') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); posFolha(!S.folhaMin); } });
+  // escrever num campo com o painel escondido: abre de volta
+  sheet.addEventListener('focusin', (e) => { if (S.folhaMin && e.target.matches && e.target.matches('input, textarea, select')) posFolha(false); });
+})();
 
 function escolherDestino(d) {
   if (S.origem.semGps) { toast('Primeiro defina seu embarque.'); S.voltarOrigem = 'home'; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); pegarGps(); return; }
@@ -650,8 +744,13 @@ async function buscar(inputId, alvo, fn) {
 async function acao(a, d) {
   switch (a) {
     case 'aba': S.aba = d.v; ir('auth'); break;
-    case 'perfil': S.tela === 'perfil' ? ir(S.corrida && S.corrida.status !== 'cancelada' ? 'corrida' : 'home') : abrirPerfil(); break;
-    case 'perfil-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : 'home'); break;
+    case 'perfil': S.tela === 'perfil' ? ir(S.corrida && S.corrida.status !== 'cancelada' ? 'corrida' : telaInicial()) : abrirPerfil(); break;
+    case 'inicio': ir('inicio'); break;
+    case 'hub-aba': S.hubAba = d.v; render(); break;
+    case 'pedir': ir('home'); setTimeout(() => { const i = $('#qDest'); if (i) i.focus(); }, 90); break;
+    case 'pedir-de-novo': { const h = S.historico[+d.i]; if (h) escolherDestino({ nome: h.destino_nome, lat: +h.destino_lat, lng: +h.destino_lng, cidade: cidadeTarifa({ lat: +h.destino_lat, lng: +h.destino_lng }) }); break; }
+    case 'p-hub': S.pref.hub = !S.pref.hub; salvarPref(); if (S.tela === 'inicio' && !S.pref.hub) ir('home'); else render(); break;
+    case 'perfil-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : telaInicial()); break;
     case 'sair': await sb.auth.signOut(); break;
 
     // ajustes e favoritos
@@ -679,7 +778,7 @@ async function acao(a, d) {
     case 'bloquear': bloquearMotorista(); break;
     case 'desbloquear-todos': if (confirm('Desbloquear todos os motoristas?')) { await sb.from('bloqueios').delete().eq('user_id', S.uid); await carregarBloqueios(); render(); } break;
     case 'ajustes': S.bFav = { msg: '', itens: [] }; ir('ajustes'); break;
-    case 'ajustes-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : 'home'); break;
+    case 'ajustes-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : telaInicial()); break;
     case 'p-escuro': if (mp) mp.setEscuro(!lerModo()); else setModo(!lerModo()); render(); break;
     case 'p-carros': S.pref.carros = !S.pref.carros; salvarPref(); render(); break;
     case 'p-som': alternarMudo(); render(); break;
@@ -751,7 +850,8 @@ async function acao(a, d) {
 
     // perfil
     case 'salvar-perfil': salvarPerfil(); break;
-    case 'recibo': S.recibo = +d.i; ir('recibo'); break;
+    case 'recibo': S.reciboVolta = S.tela === 'inicio' ? 'inicio' : 'perfil'; S.recibo = +d.i; ir('recibo'); break;
+    case 'recibo-voltar': S.reciboVolta === 'inicio' ? ir('inicio') : abrirPerfil(); break;
   }
 }
 
@@ -842,7 +942,8 @@ function fimDaCorrida() {
   pararAssinaturas();
   S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false; S.eta = null; S.etaRef = null; S.motLugar = ''; S.motLugarRef = null; S.outra = false; S.paraNome = ''; S.compartilhando = false;
   atualizarFrota();
-  ir('home');
+  carregarHist();
+  ir(telaInicial());
 }
 
 /* ------------------------------------------------------------------ tempo real */
@@ -1036,7 +1137,7 @@ async function iniciarSessao() {
     });
     carregarBloqueios();
     if (estadoPush() === 'ativo') ativarPush(sb, true);
-    carregarFavs().then(() => { if (S.tela === 'home' && true) render(); });
+    carregarFavs().then(() => { if (S.tela === 'home' || S.tela === 'inicio') render(); });
     gpsSilencioso();
     iniciarFrota();
     if (ativas && ativas[0]) {
@@ -1046,16 +1147,17 @@ async function iniciarSessao() {
       carregarRota([S.corrida.origem_lat, S.corrida.origem_lng], [S.corrida.destino_lat, S.corrida.destino_lng]);
       S.tela = 'corrida';
     } else {
-      S.tela = 'home';
+      S.tela = telaInicial();
     }
     render();
+    carregarHist();
   } finally {
     iniciando = false;
   }
 }
 
 if (sb) { atualizarAjuste(); setInterval(atualizarAjuste, 60000); }
-if (sb) carregarConfig(sb).then((c) => { S.cfg = c || {}; if (S.destino && S.tela === 'confirmar') orcar(); if (S.tela === 'home' || S.tela === 'confirmar') render(); });
+if (sb) carregarConfig(sb).then((c) => { S.cfg = c || {}; if (S.destino && S.tela === 'confirmar') orcar(); if (S.tela === 'home' || S.tela === 'inicio' || S.tela === 'confirmar') render(); });
 ouvir(sheet, acao);
 ouvir(pbtn, acao);
 sheet.addEventListener('submit', (e) => {

@@ -8,6 +8,7 @@ const comPedido = flag('mockPedidos', 'nao') === 'sim';
 
 const frotaOn = flag('mockFrota', 'nao') === 'sim';
 const corridaFlag = flag('mockCorrida', 'nao');
+const histFlag = flag('mockHist', 'nao');
 const db = { corrida: null, favs: [] };
 const COR = () => ({ id: 'c9', status: corridaFlag, passageiro_id: 'u1', motorista_id: 'u1', preco: 13.8, pagamento: 'pix', origem_nome: 'Rua Origem', origem_lat: -23.6, origem_lng: -51.64, destino_nome: 'Rua Destino', destino_lat: -23.59, destino_lng: -51.63 });
 const TARIFAS = [
@@ -30,6 +31,10 @@ function run(q) {
     case 'locais_favoritos': return { data: db.favs };
     case 'corridas':
       if (corridaFlag !== 'nao' && (q.f.passageiro_id || q.f.motorista_id) && !q.f.status) return { data: [COR()] };
+      if (histFlag === 'sim' && q.f.status === 'finalizada') return { data: [
+        { id: 'h1', status: 'finalizada', preco: 25, pagamento: 'pix', criado_em: '2026-12-07T14:10:00Z', destino_nome: 'Mercado Central', destino_lat: -23.605, destino_lng: -51.646, origem_nome: 'Casa', origem_lat: -23.6, origem_lng: -51.64 },
+        { id: 'h2', status: 'finalizada', preco: 12, pagamento: 'dinheiro', criado_em: '2026-12-05T09:30:00Z', destino_nome: 'Farmácia Popular', destino_lat: -23.601, destino_lng: -51.643, origem_nome: 'Casa', origem_lat: -23.6, origem_lng: -51.64 },
+        { id: 'h3', status: 'finalizada', preco: 38, pagamento: 'pix', criado_em: '2026-12-01T20:00:00Z', destino_nome: 'Rodoviária', destino_lat: -23.61, destino_lng: -51.66, origem_nome: 'Casa', origem_lat: -23.6, origem_lng: -51.64 }] };
       if (corridaFlag !== 'nao' && q.f.id) return { data: COR() };
       if (q.f.id && db.corrida) return { data: db.corrida };
       if (q.f.status === 'buscando' && comPedido) return { data: [{ id: 'p1', status: 'buscando', preco: 103, pagamento: 'pix', origem_nome: 'Centro', origem_lat: -23.6, origem_lng: -51.64, destino_nome: 'Rua Longe', destino_lat: -23.5, destino_lng: -51.95, cidade_destino: 'Maringá', dividida: false }] };
