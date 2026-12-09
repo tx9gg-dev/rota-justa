@@ -42,3 +42,4 @@
 - Percurso some no mapa conforme o motorista passa; seletor de estilo de mapa em Ajustes.
 - Banco: `supabase/v6.sql` (testado em PostgreSQL real: SEGURANCA OK, V5 OK, V6 OK). Não testado em celular/Supabase reais.
 - v6.1: tela inicial limpa (sem abas, sem Centro automático; embarque = Minha localização, busca grande, mapa).
+- v6.2: acabamento visual premium (sombras, cantos, degradês, tipografia).
