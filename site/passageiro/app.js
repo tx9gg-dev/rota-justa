@@ -29,7 +29,7 @@ const S = {
   eta: null, etaRef: null, motLugar: '', motLugarRef: null,
   outra: false, paraNome: '', compartilhando: false, denMotivo: 'comportamento', denBloq: true, denMsg: '', nBloq: 0,
   tela: 'boot', aba: 'login', uid: null, perfil: null, privado: null, tarifas: TARIFAS_PADRAO,
-  origem: { ...ORIGEM_PADRAO }, voltarOrigem: 'home', aba2: 'destino', bDest: { msg: '', itens: [] }, cfg: configLocal(),
+  origem: { nome: 'Minha localização', lat: CENTER[0], lng: CENTER[1], semGps: true }, voltarOrigem: 'home', aba2: 'destino', bDest: { msg: '', itens: [] }, cfg: configLocal(),
   cidade: null, destino: null, orc: null, dividida: false, pay: lerPref().pay,
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
@@ -83,8 +83,7 @@ const TELAS = {
       <div class="ai"><input id="qOrigem" placeholder="Buscar endereço de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
       ${listaLugares(S.bOrigem, 'pick-origem')}
       <button class="ghostbtn" data-act="gps">📍 Usar minha localização</button>
-      <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Marcar no mapa</button>
-      <button class="ghostbtn" style="margin-top:0" data-act="origem-padrao">Centro de ${esc(CIDADE_BASE)}</button>`,
+      <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Marcar no mapa</button>`,
   },
 
   'mapa-origem': {
@@ -183,30 +182,16 @@ async function atualizarAjuste() {
 }
 
 function htmlHome() {
-  const e = S.aba2 === 'embarque';
   const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
   const ep = estadoPush();
   const dica = (ep === 'inativo' || ep === 'ios-instalar') && !dicaPushNao()
     ? `<div class="note">🔔 ${ep === 'inativo' ? 'Ative os avisos para saber quando o motorista aceitar e chegar.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
   return `<div class="hirow"><p class="hi">Oi, ${esc(primeiroNome())}</p>${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}${dica}
-    <div class="tabs"><button data-act="aba2" data-v="embarque" class="${e ? 'on' : ''}">📍 Embarque</button><button data-act="aba2" data-v="destino" class="${e ? '' : 'on'}">🏁 Para onde</button></div>
-    ${e ? abaEmbarque() : abaDestino()}`;
-}
-function abaEmbarque() {
-  return `<div class="ai"><input id="qOrigem" placeholder="Rua ou lugar de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
-    ${listaLugares(S.bOrigem, 'pick-origem')}
-    <button class="ghostbtn" data-act="gps">📍 Usar minha localização exata</button>
-    <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Escolher no mapa</button>
-    <button class="ghostbtn" style="margin-top:0" data-act="origem-padrao">Centro de ${esc(CIDADE_BASE)}</button>
-    <button class="btn teal" data-act="aba2" data-v="destino">Continuar: para onde?</button>`;
-}
-function abaDestino() {
-  return `<div class="cur"><i class="dot"></i><span><small>Saindo de</small><b>${esc(S.origem.nome)}</b></span><button class="linkbtn" style="margin:0" data-act="aba2" data-v="embarque">alterar</button></div>
-    <div class="ai"><input id="qDest" placeholder="Para onde? Rua, mercado, farmácia, praça…" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
+    <button class="emb" data-act="trocar-origem"><i class="dot"></i><span><small>Embarque</small><b>${S.origem.semGps ? 'Definir meu embarque' : esc(S.origem.nome)}</b></span><u>trocar</u></button>
+    <div class="ai big"><input id="qDest" placeholder="Para onde vamos?" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
     ${listaLugares(S.bDest, 'pick-dest', true)}
     ${S.bDest.itens.length || S.bDest.msg ? '' : blocoFavs()}
-    <button class="ghostbtn" data-act="marcar-destino">🗺 Escolher no mapa</button>
-    <button class="linkbtn" data-act="precos">Ver preços por cidade</button>`;
+    <button class="linkbtn mapabtn" data-act="marcar-destino">🗺 Escolher no mapa</button>`;
 }
 const dicaPushNao = () => { try { return localStorage.getItem('rj-push-no') === '1'; } catch (e) { return false; } };
 function chipOnline(mini) {
@@ -636,6 +621,7 @@ function render() {
 function ir(tela) { S.tela = tela; render(); }
 
 function escolherDestino(d) {
+  if (S.origem.semGps) { toast('Primeiro defina seu embarque.'); S.voltarOrigem = 'home'; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); pegarGps(); return; }
   S.destino = d;
   S.dividida = false;
   orcar();
@@ -776,6 +762,15 @@ function definirOrigem(nome, lat, lng) {
   ir(S.voltarOrigem);
   atualizarFrota();
   if (S.voltarOrigem === 'confirmar' && S.destino) { orcar(); render(); carregarRota([lat, lng], [S.destino.lat, S.destino.lng]); }
+}
+function gpsSilencioso() {
+  if (!navigator.geolocation || !S.origem.semGps) return;
+  navigator.geolocation.getCurrentPosition((pos) => {
+    if (!S.origem.semGps) return;
+    S.origem = { nome: 'Minha localização', lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5) };
+    if (S.tela === 'home') render();
+    atualizarFrota();
+  }, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
 }
 function pegarGps() {
   if (!navigator.geolocation) return toast('Este navegador não oferece localização.');
@@ -1041,7 +1036,8 @@ async function iniciarSessao() {
     });
     carregarBloqueios();
     if (estadoPush() === 'ativo') ativarPush(sb, true);
-    carregarFavs().then(() => { if (S.tela === 'home' && S.aba2 === 'destino') render(); });
+    carregarFavs().then(() => { if (S.tela === 'home' && true) render(); });
+    gpsSilencioso();
     iniciarFrota();
     if (ativas && ativas[0]) {
       S.corrida = ativas[0];

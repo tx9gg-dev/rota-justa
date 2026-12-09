@@ -79,19 +79,16 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
 // 2. passageiro logado: duas abas, busca com resultados numerados, preço por cidade, chamar
 {
   const { p, erros } = await pagina();
+  await p.context().grantPermissions(['geolocation']); await p.context().setGeolocation({ latitude: -23.6, longitude: -51.65 });
   await p.goto(base + '/');
-  await p.waitForSelector('[data-act=aba2]');
+  await p.waitForSelector('[data-act=trocar-origem]');
   const home = await texto(p, '#sheet');
-  assert.doesNotMatch(home, /Atalho fácil|escolha a cidade/, 'sem lista de cidades na tela inicial');
-  assert.match(home, /Embarque/); assert.match(home, /Para onde/);
-  // aba Embarque: GPS exato e escolher no mapa
-  await p.click('[data-act=aba2][data-v=embarque]');
+  assert.doesNotMatch(home, /Atalho fácil|escolha a cidade|Centro de/, 'tela inicial limpa, sem Centro automático');
+  assert.match(home, /Embarque/); assert.match(home, /Minha localização/);
+  await p.click('[data-act=trocar-origem]');
   assert.ok(await p.locator('[data-act=gps]').count()); assert.ok(await p.locator('[data-act=marcar-origem]').count());
-  await p.click('[data-act=aba2][data-v=destino]');
-  // tabela de preços por cidade
-  await p.click('[data-act=precos]');
-  assert.match(await texto(p, '#sheet'), /Maringá/); assert.match(await texto(p, '#sheet'), /Cambira/);
-  await p.click('[data-act=voltar-home]');
+  assert.equal(await p.locator('[data-act=origem-padrao]').count(), 0, 'sem opção Centro');
+  await p.click('[data-act=voltar-origem]');
   await p.fill('#qDest', 'rua'); await p.press('#qDest', 'Enter');
   await p.waitForSelector('[data-act=pick-dest]');
   assert.equal(await p.locator('.row .num').count(), 2, 'resultados numerados');
