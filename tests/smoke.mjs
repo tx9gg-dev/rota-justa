@@ -80,22 +80,19 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
 {
   const { p, erros } = await pagina();
   await p.goto(base + '/');
-  await p.waitForSelector('#qDest');
+  await p.waitForSelector('[data-act=aba2]');
   const home = await texto(p, '#sheet');
   assert.doesNotMatch(home, /Atalho fácil|escolha a cidade/, 'sem lista de cidades na tela inicial');
-  assert.equal(await p.locator('[data-act=aba2]').count(), 0, 'sem abas: dois campos');
-  assert.match(home, /Saindo de/); assert.equal(await p.getAttribute("#qDest", "placeholder"), "Para onde vamos?");
-  assert.ok(await p.locator('#qDest').count() && !(await p.locator('#qOrigem').count()), 'uma só caixa de busca');
-  // trocar embarque: GPS exato, escolher no mapa
-  await p.click('[data-act=editar-origem]');
+  assert.match(home, /Embarque/); assert.match(home, /Para onde/);
+  // aba Embarque: GPS exato e escolher no mapa
+  await p.click('[data-act=aba2][data-v=embarque]');
   assert.ok(await p.locator('[data-act=gps]').count()); assert.ok(await p.locator('[data-act=marcar-origem]').count());
-  await p.click('[data-act=campo-destino]');
-  await p.waitForSelector('#qDest');
+  await p.click('[data-act=aba2][data-v=destino]');
   // tabela de preços por cidade
   await p.click('[data-act=precos]');
   assert.match(await texto(p, '#sheet'), /Maringá/); assert.match(await texto(p, '#sheet'), /Cambira/);
   await p.click('[data-act=voltar-home]');
-  await p.fill('#qDest', 'rua');   // busca sozinha enquanto digita (sem apertar Enter)
+  await p.fill('#qDest', 'rua'); await p.press('#qDest', 'Enter');
   await p.waitForSelector('[data-act=pick-dest]');
   assert.equal(await p.locator('.row .num').count(), 2, 'resultados numerados');
   const linhas = await p.$$eval('[data-act=pick-dest]', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ')));
@@ -106,7 +103,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   await p.click(`[data-act=pick-dest][data-i="${iLonge}"]`);
   const conf = await texto(p, '#sheet');
   assert.match(conf, /km além do raio/);
-  assert.equal(await p.locator('a[href*="google.com/maps"]').count(), 0, 'v6 não manda mais para o Google Maps');
+  assert.ok(await p.locator('a[href*="google.com/maps/dir"]').count(), 'link para o Google Maps');
   await p.click('#bChamar');
   await p.waitForSelector('text=Chamando motoristas');
   const rpc = await p.evaluate(() => window.__rpc.find((r) => r.nome === 'criar_corrida').args);
@@ -205,6 +202,56 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   await p.waitForTimeout(1200);
   assert.equal(await p.evaluate(() => window.__osc), 0, 'em silêncio não pode tocar');
   console.log('ok 7: modo silencioso não toca');
+}
+
+// 8. passageiro: motoristas online, Ajustes, lugar favorito, preferência de carros
+{
+  const { p, erros } = await pagina({ mockFrota: 'sim' });
+  await p.goto(base + '/');
+  await p.waitForSelector('#chipOn .chip-on');
+  assert.match(await texto(p, '#chipOn'), /2 online/);
+  await p.click('[data-act=ajustes]');
+  await p.waitForSelector('#fRot');
+  assert.match(await texto(p, '#sheet'), /Lugares favoritos/);
+  await p.fill('#fRot', 'Casa');
+  await p.click('[data-act=fav-embarque]');
+  await p.waitForFunction(() => document.querySelector('#sheet').textContent.includes('Casa'));
+  assert.match(await texto(p, '#sheet'), /🏠 Casa/);
+  await p.click('[data-act=p-carros]');
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('rj-pref')).carros), false);
+  await p.click('[data-act=ajustes-voltar]');
+  await p.waitForSelector('.hirow');
+  assert.equal(await p.locator('#chipOn .chip-on').count(), 0);
+  assert.deepEqual(erros, []);
+  console.log('ok 8: motoristas online, Ajustes, favoritos e preferências');
+}
+
+// 9. passageiro com motorista a caminho: tempo de chegada
+{
+  const { p, erros } = await pagina({ mockCorrida: 'aceita', mockMot: 'aprovado' });
+  await p.route('**/router.project-osrm.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [{ distance: 1800, duration: 420, geometry: { coordinates: [[-51.65, -23.61], [-51.64, -23.6]] }, legs: [{ steps: [] }] }] }) }));
+  await p.goto(base + '/');
+  await p.waitForSelector('#etaBox .eta strong');
+  assert.match(await texto(p, '#etaBox'), /7 min.*Chega até você.*1,8 km/);
+  assert.deepEqual(erros, []);
+  console.log('ok 9: passageiro vê o tempo até o motorista chegar');
+}
+
+// 10. motorista: navegação dentro do app (sem abrir o Google Maps)
+{
+  const { p, erros } = await pagina({ mockRole: 'motorista', mockMot: 'aprovado', mockOnline: 'sim', mockCorrida: 'aceita' });
+  const passo = (tipo, mod, nome, loc) => ({ distance: 900, name: nome, maneuver: { type: tipo, modifier: mod, location: loc } });
+  await p.route('**/router.project-osrm.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [{ distance: 1800, duration: 420, geometry: { coordinates: [[-51.65, -23.61], [-51.645, -23.605], [-51.64, -23.6]] }, legs: [{ steps: [passo('depart', undefined, 'Rua A', [-51.65, -23.61]), passo('turn', 'left', 'Rua B', [-51.645, -23.605]), passo('arrive', undefined, '', [-51.64, -23.6])] }] }] }) }));
+  await p.context().grantPermissions(['geolocation']);
+  await p.context().setGeolocation({ latitude: -23.61, longitude: -51.65 });
+  await p.goto(base + '/motorista/');
+  await p.waitForSelector('#navbar:not([hidden])', { timeout: 8000 });
+  const t = await texto(p, '#navbar');
+  assert.match(t, /esquerda/i);
+  assert.match(await texto(p, '#navInfo'), /min.*até o embarque/);
+  assert.equal(await p.locator('a[href*="google.com/maps"]').count(), 0, 'não deveria mandar para o Google Maps');
+  assert.deepEqual(erros, []);
+  console.log('ok 10: motorista navega dentro do app');
 }
 
 await b.close();

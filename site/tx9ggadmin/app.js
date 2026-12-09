@@ -9,7 +9,7 @@ const vencido = (d) => d && new Date(d + 'T23:59:59') < new Date();
 const ST = { pendente: 'Pendente', aprovado: 'Aprovado', suspenso: 'Suspenso', reprovado: 'Reprovado' };
 const DOCS = [['doc_cnh', 'CNH'], ['doc_crlv', 'Documento do carro'], ['doc_seguro', 'Seguro'], ['doc_antecedentes', 'Antecedentes'], ['doc_selfie', 'Selfie']];
 
-const S = { auditoria: [], ajuste: null, mfa: false, tab: 'motoristas', filtro: 'pendente', mots: [], corridas: [], tarifas: [], metricas: [], usuarios: [], busca: '', cfg: {}, erro: '' };
+const S = { auditoria: [], ajuste: null, mfa: false, tab: 'motoristas', filtro: 'pendente', mots: [], corridas: [], tarifas: [], metricas: [], usuarios: [], denuncias: [], numeros: null, busca: '', cfg: {}, erro: '' };
 const semEmailFalso = (e) => (String(e || '').endsWith('@cpf.rotajusta.app') ? '(sem e-mail)' : e || '—');
 
 function telaLogin(msg = '') {
@@ -60,6 +60,8 @@ async function carregar() {
   const aj = await sb.rpc('ajuste_agora'); S.ajuste = aj.data && typeof aj.data === 'object' ? aj.data : null;
   const au = await sb.from('auditoria').select('*').order('quando', { ascending: false }).limit(25);
   S.auditoria = au.data || [];
+  const dn = await sb.rpc('admin_denuncias', { p_status: null }); S.denuncias = Array.isArray(dn.data) ? dn.data : [];
+  const nu = await sb.rpc('admin_numeros', { p_dias: 14 }); S.numeros = nu.data && typeof nu.data === 'object' ? nu.data : null;
 }
 
 function cardMot(m) {
@@ -165,13 +167,43 @@ function viewConfig() {
     ${S.auditoria.length ? S.auditoria.map((a) => `<div class="kv" style="grid-template-columns:1fr"><div><small>${esc(fmtData(a.quando))} · ${esc((S.nomes[a.quem] || {}).nome || 'sistema')}</small>${esc(a.acao)} ${esc(a.alvo || '')}</div></div>`).join('') : '<div class="vazio">Nada registrado ainda.</div>'}</div>`;
 }
 
+function viewDenuncias() {
+  const ab = S.denuncias.filter((d) => d.status === 'aberta'), fe = S.denuncias.filter((d) => d.status !== 'aberta');
+  const card = (d) => `<div class="card"><div class="head"><div><b>${esc(d.contra_nome || '—')}</b> <small>(${esc(d.contra_role === 'motorista' ? 'motorista' : 'passageiro')}${d.contra_bloqueado ? ' · BLOQUEADO' : ''})</small><small>Denunciado por ${esc(d.de_nome || '—')} · ${esc(fmtData(d.criado_em))}</small></div><span class="tag ${d.status === 'aberta' ? 'pendente' : 'aprovado'}">${esc(d.status)}</span></div>
+    <p style="margin:8px 0"><b>${esc(d.motivo)}</b>${d.texto ? '<br>' + esc(d.texto) : ''}</p>
+    ${d.resposta ? `<p class="hint">Resposta: ${esc(d.resposta)}</p>` : ''}
+    ${d.status === 'aberta' ? `<label class="field"><span>Anotação (opcional)</span><input id="rsp-${d.id}" maxlength="500"></label>
+    <div class="acts"><button class="ok" data-act="den-res" data-id="${d.id}" data-st="analisada">Analisada</button>
+    <button data-act="den-res" data-id="${d.id}" data-st="arquivada">Arquivar</button>
+    ${d.contra_bloqueado ? '' : `<button class="no" data-act="den-res" data-id="${d.id}" data-st="analisada" data-bl="1">Analisada e bloquear conta</button>`}</div>` : ''}
+    ${d.contra_bloqueado ? `<div class="acts"><button data-act="den-desbloq" data-id="${d.contra_id}">Desbloquear conta</button></div>` : ''}</div>`;
+  return (ab.length ? ab.map(card).join('') : '<div class="vazio">Nenhuma denúncia aberta.</div>') + (fe.length ? '<h3 style="margin:14px 4px 6px">Já resolvidas</h3>' + fe.map(card).join('') : '');
+}
+
+function viewNumeros() {
+  const n = S.numeros;
+  if (!n) return '<div class="vazio">Sem números ainda (rode o v6.sql no Supabase).</div>';
+  const t = n.totais || {}, dias = n.por_dia || [], horas = n.por_hora || [];
+  const mx = (a, k) => Math.max(1, ...a.map((x) => Number(x[k]) || 0));
+  const bar = (v, m) => `<span style="display:inline-block;height:10px;width:${Math.round((Number(v) / m) * 100)}%;background:var(--teal);border-radius:5px;min-width:2px"></span>`;
+  const md = mx(dias, 'corridas'), mh = mx(horas, 'corridas');
+  const pico = horas.reduce((a, h) => (Number(h.corridas) > Number(a.corridas) ? h : a), { hora: 0, corridas: 0 });
+  return `<div class="card"><b>Últimos 14 dias</b><div class="kv" style="margin-top:8px">
+    <div><small>Corridas</small><b>${t.corridas || 0}</b></div><div><small>Finalizadas</small><b>${t.finalizadas || 0}</b></div>
+    <div><small>Canceladas</small><b>${t.canceladas || 0}</b></div><div><small>Valor das corridas</small><b>${brl(t.faturamento || 0)}</b></div>
+    <div><small>Motoristas online</small><b>${t.motoristas_online || 0}</b></div><div><small>Denúncias abertas</small><b>${t.denuncias_abertas || 0}</b></div></div></div>
+  <div class="card"><b>Corridas por dia</b>${dias.map((d) => `<div style="display:grid;grid-template-columns:48px 1fr 28px;gap:8px;align-items:center;margin-top:6px"><small>${esc(String(d.dia).slice(8, 10) + '/' + String(d.dia).slice(5, 7))}</small>${bar(d.corridas, md)}<small>${d.corridas}</small></div>`).join('')}</div>
+  <div class="card"><b>Horário de pico</b><p class="hint" style="margin:4px 0 8px">${pico.corridas > 0 ? 'Mais pedidos às ' + pico.hora + 'h.' : 'Sem dados ainda.'}</p>${horas.filter((h) => Number(h.corridas) > 0).map((h) => `<div style="display:grid;grid-template-columns:48px 1fr 28px;gap:8px;align-items:center;margin-top:6px"><small>${h.hora}h</small>${bar(h.corridas, mh)}<small>${h.corridas}</small></div>`).join('')}</div>
+  <div class="card"><b>Motoristas mais ativos</b>${(n.top_motoristas || []).length ? `<table class="tbl"><tr><th>Motorista</th><th>Corridas</th><th>Valor</th></tr>${n.top_motoristas.map((m) => `<tr><td>${esc(m.nome || '—')}</td><td>${m.corridas}</td><td>${brl(m.faturamento)}</td></tr>`).join('')}</table>` : '<p class="hint">Sem corridas finalizadas ainda.</p>'}</div>`;
+}
+
 function desenhar() {
   const y = scrollY;
   app.innerHTML = `<div class="wrap">
     <div class="bar"><h1>Rota Justa · Admin</h1><div><button data-act="atualizar">Atualizar</button> &nbsp; <button data-act="sair">Sair</button></div></div>
     ${S.erro ? `<div class="err">${esc(S.erro)}</div>` : ''}
-    <div class="tabs">${[['motoristas', 'Motoristas'], ['corridas', 'Corridas'], ['usuarios', 'Usuários'], ['tarifas', 'Tarifas'], ['config', 'Ajustes']].map(([k, t]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${t}</button>`).join('')}</div>
-    ${{ motoristas: viewMot, corridas: viewCorridas, usuarios: viewUsuarios, tarifas: viewTarifas, config: viewConfig }[S.tab]()}
+    <div class="tabs">${[['motoristas', 'Motoristas'], ['corridas', 'Corridas'], ['usuarios', 'Usuários'], ['denuncias', 'Denúncias' + (S.denuncias.filter((d) => d.status === 'aberta').length ? ' (' + S.denuncias.filter((d) => d.status === 'aberta').length + ')' : '')], ['numeros', 'Números'], ['tarifas', 'Tarifas'], ['config', 'Ajustes']].map(([k, t]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${t}</button>`).join('')}</div>
+    ${{ motoristas: viewMot, corridas: viewCorridas, usuarios: viewUsuarios, denuncias: viewDenuncias, numeros: viewNumeros, tarifas: viewTarifas, config: viewConfig }[S.tab]()}
   </div>`;
   scrollTo(0, y);
 }
@@ -190,6 +222,17 @@ ouvir(app, async (act, ds, el, ev) => {
     if (error) return toast(error.message.includes('admin_definir') ? 'Falta rodar o admin.sql no Supabase.' : 'Erro: ' + error.message, 6000);
     toast('Feito.');
     await carregar(); desenhar();
+  } else if (act === 'den-res') {
+    const r = $('#rsp-' + ds.id);
+    if (ds.bl && !confirm('Bloquear a conta? A pessoa não consegue mais entrar no app.')) return;
+    const { error } = await sb.rpc('admin_resolver_denuncia', { p_id: ds.id, p_status: ds.st, p_resposta: r ? r.value.trim() : '', p_bloquear: ds.bl ? true : null });
+    if (error) return toast('Erro: ' + error.message, 6000);
+    toast('Feito.'); await carregar(); desenhar();
+  } else if (act === 'den-desbloq') {
+    if (!confirm('Desbloquear esta conta?')) return;
+    const { error } = await sb.rpc('admin_bloquear_conta', { p_id: ds.id, p_bloquear: false, p_motivo: null });
+    if (error) return toast('Erro: ' + error.message, 6000);
+    toast('Conta desbloqueada.'); await carregar(); desenhar();
   } else if (act === 'mfa-ativar') {
     ativarMfa();
   } else if (act === 'salvar-tarifa') {

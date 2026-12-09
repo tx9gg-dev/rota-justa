@@ -37,7 +37,9 @@ export function createClient() {
       let d = T[t] || []; if (q.single) d = t === 'profiles' ? { role } : d[0];
       return Promise.resolve({ data: d, error: null }).then(res, rej); } }; return b; };
   return { auth: { getSession: async () => ({ data: { session: { user: { id: 'a1' } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }) },
-    from: builder, rpc: async (n, a) => { window.__calls.push({ rpc: n, a }); return { data: n === 'admin_metricas_cidades' ? [{ cidade: 'Maringá', corridas: 3, finalizadas: 2, canceladas: 1, faturamento: 206, ticket: 103, km_medio: 20 }] : true, error: null }; },
+    from: builder, rpc: async (n, a) => { window.__calls.push({ rpc: n, a }); if (n === 'admin_denuncias') return { data: [{ id: 'd1', criado_em: new Date().toISOString(), status: 'aberta', motivo: 'Direção perigosa', texto: 'Passou no sinal vermelho', resposta: null, de_nome: 'Ana Passageira', contra_id: 'u9', contra_nome: 'Carlos Motorista', contra_role: 'motorista', contra_bloqueado: false }], error: null };
+    if (n === 'admin_numeros') return { data: { totais: { corridas: 5, finalizadas: 3, canceladas: 1, faturamento: 120, motoristas_online: 2, denuncias_abertas: 1 }, por_dia: [{ dia: '2026-12-08', corridas: 5, finalizadas: 3, faturamento: 120 }], por_hora: [{ hora: 20, corridas: 4 }, { hora: 8, corridas: 1 }], top_motoristas: [{ nome: 'Pedro Aprovado', corridas: 3, faturamento: 120 }] }, error: null };
+    return { data: n === 'admin_metricas_cidades' ? [{ cidade: 'Maringá', corridas: 3, finalizadas: 2, canceladas: 1, faturamento: 206, ticket: 103, km_medio: 20 }] : true, error: null }; },
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' }, error: null }) }) } };
 }`;
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -65,6 +67,10 @@ assert.deepEqual(calls.find((c) => c.rpc === 'admin_definir_status_motorista'), 
 await p.click('[data-f=aprovado]'); assert.match(await p.textContent('#app'), /Pedro Aprovado/);
 await p.click('[data-t=corridas]'); assert.match(await p.textContent('#app'), /Ana Passageira/);
 assert.match(await p.textContent('#app'), /Resumo por cidade/); assert.match(await p.textContent('#app'), /Maringá/);
+await p.click('[data-t=denuncias]'); assert.match(await p.textContent('#app'), /Carlos Motorista/); assert.match(await p.textContent('#app'), /Direção perigosa/);
+await p.click('[data-act=den-res][data-bl]'); await p.waitForTimeout(200);
+assert.deepEqual((await p.evaluate(() => window.__calls)).find((c) => c.rpc === 'admin_resolver_denuncia').a, { p_id: 'd1', p_status: 'analisada', p_resposta: '', p_bloquear: true });
+await p.click('[data-t=numeros]'); assert.match(await p.textContent('#app'), /Mais pedidos às 20h/); assert.match(await p.textContent('#app'), /Pedro Aprovado/);
 await p.click('[data-t=usuarios]'); assert.match(await p.textContent('#app'), /Ana Passageira/);
 await p.fill('#busca', 'ana'); assert.doesNotMatch(await p.textContent('#app'), /João Motorista/);
 await p.click('[data-act=senha]'); await p.waitForTimeout(150);

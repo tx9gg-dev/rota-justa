@@ -82,58 +82,18 @@ export async function reverso(lat, lng) {
 }
 
 /** Rota pelas ruas. Se falhar, devolve uma linha reta. */
-// Serviços de rota gratuitos. Eles são consultados AO MESMO TEMPO e vale o primeiro que responder (antes era um de cada vez,
-// e se o primeiro demorava o app desistia e desenhava uma reta). Dois usam OSRM e um usa Valhalla (outro motor), todos sobre o OpenStreetMap.
-// Para muito movimento, troque por um serviço com conta própria ou hospede o seu: os públicos podem limitar o uso.
-export const ROTEADORES_OSRM = ['https://router.project-osrm.org/route/v1/driving', 'https://routing.openstreetmap.de/routed-car/route/v1/driving'];
-const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
-
-/** Decodifica o formato "polyline" do Valhalla (precisão 6) em [[lat, lng], ...]. */
-export function decodificarPolyline(str, precisao = 6) {
-  const f = 10 ** precisao, out = [];
-  let i = 0, lat = 0, lng = 0;
-  const ler = () => { let b, sh = 0, r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32 && i <= str.length); return r & 1 ? ~(r >> 1) : r >> 1; };
-  while (i < str.length) { lat += ler(); lng += ler(); out.push([lat / f, lng / f]); }
-  return out;
-}
-
-async function buscarJson(url, tempo, opcoes = {}) {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), tempo);
+export async function rota(a, b) {
   try {
-    const r = await fetch(url, { signal: c.signal, ...opcoes });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch (e) { return null; } finally { clearTimeout(t); }
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 5000);
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`, { signal: c.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    return j.routes[0].geometry.coordinates.map((p) => [p[1], p[0]]);
+  } catch (e) {
+    return [a, b];
+  }
 }
-const pontosOsrm = (j) => { const g = j && j.routes && j.routes[0] && j.routes[0].geometry; return g && g.coordinates && g.coordinates.length >= 2 ? g.coordinates.map((p) => [p[1], p[0]]) : null; };
-const pontosValhalla = (j) => { const l = j && j.trip && j.trip.legs && j.trip.legs[0]; const p = l && l.shape ? decodificarPolyline(l.shape, 6) : null; return p && p.length >= 2 ? p : null; };
-const primeiroQueResponder = (promessas) => new Promise((ok) => {
-  let falhas = 0;
-  promessas.forEach((p) => p.then((v) => { if (v) ok(v); else if (++falhas === promessas.length) ok(null); }, () => { if (++falhas === promessas.length) ok(null); }));
-});
-
-const cacheRotas = new Map();
-/**
- * Rota pelas RUAS entre dois pontos. Devolve { pts, reta }. `reta: true` significa que NENHUM serviço respondeu e `pts` é só a linha
- * reta (nunca desenhe isso como se fosse caminho: avise a pessoa e tente de novo).
- */
-export async function rotaRuas(a, b, { tempo = 9000 } = {}) {
-  const chave = [a[0], a[1], b[0], b[1]].map((x) => (+x).toFixed(4)).join(',');
-  if (cacheRotas.has(chave)) return { pts: cacheRotas.get(chave), reta: false };
-  const urlOsrm = (base) => `${base}/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`;
-  const pedidos = ROTEADORES_OSRM.map((base) => buscarJson(urlOsrm(base), tempo).then(pontosOsrm));
-  const corpo = { locations: [{ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] }], costing: 'auto' };
-  pedidos.push(buscarJson(`${VALHALLA}?json=${encodeURIComponent(JSON.stringify(corpo))}`, tempo).then(pontosValhalla));
-  const pts = await primeiroQueResponder(pedidos);
-  if (!pts) return { pts: [a, b], reta: true };
-  if (cacheRotas.size > 40) cacheRotas.delete(cacheRotas.keys().next().value);
-  cacheRotas.set(chave, pts);
-  return { pts, reta: false };
-}
-
-/** Compatível com o código antigo: só os pontos (reta se tudo falhar). Prefira rotaRuas, que avisa quando é reta. */
-export async function rota(a, b) { return (await rotaRuas(a, b)).pts; }
 
 
 const TIPOS = {
@@ -170,61 +130,24 @@ function lugarPhoton(f) {
   return { nome, sub, tipo: poi ? tipoDe(o.osm_value) : '', cidade: o.city || o.county || '', lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], semNumero: !poi && !!via && !o.housenumber };
 }
 
-const TIPO_VIA = /^(rua|r|avenida|av|travessa|tv|alameda|al|rodovia|estrada|praça|praca|largo|beco|via)\.?$/i;
-
-/**
- * Separa "Rua Tal 123" ou "Av. Brasil, 1500, Jandaia" em { rua, num, cidade }.
- * Devolve null quando não há número de casa (ex.: "Rua 15 de Novembro" é só o nome da rua).
- */
-export function separarNumero(q) {
-  const t = String(q || '').trim().replace(/\s+/g, ' ');
-  const m = t.match(/^(.+?)[\s,]+(?:n[º°o.]*\s*)?(\d{1,5}[a-z]?)(?:\s*,\s*(.+))?$/i);
-  if (!m) return null;
-  const rua = m[1].replace(/[,\s]+$/, '');
-  if (rua.length < 3 || !/[a-zà-ú]/i.test(rua) || TIPO_VIA.test(rua) || /\b(de|do|da|dos|das)$/i.test(rua)) return null;
-  return { rua, num: m[2].toUpperCase(), cidade: (m[3] || '').trim() };
-}
-
-/** Busca de endereços E lugares (mercado, farmácia, praça...). Junta as fontes, tira repetidos e ordena.
- *  Se a pessoa digitar o número da casa ("Rua Tal 123"), procura o número exato primeiro; se o mapa não tiver
- *  esse número, mostra a rua com o número digitado e posição aproximada (aprox: true). */
+/** Busca de endereços E lugares (mercado, farmácia, praça...). Junta duas fontes, tira repetidos e ordena por distância. */
 export async function buscarLugares(q, { perto = CENTER } = {}) {
   const d = 0.3;
   const vb = `${perto[1] - d},${perto[0] + d},${perto[1] + d},${perto[0] - d}`;
-  const sep = separarNumero(q);
-  const estruturada = sep
-    ? getJson(`${NOM}/search?format=json&addressdetails=1&countrycodes=br&limit=6&accept-language=pt-BR&viewbox=${vb}&street=${encodeURIComponent(sep.num + ' ' + sep.rua)}${sep.cidade ? '&city=' + encodeURIComponent(sep.cidade) : ''}`)
-    : Promise.reject(new Error('sem número'));
-  const [n, p, e] = await Promise.allSettled([
+  const [n, p] = await Promise.allSettled([
     getJson(`${NOM}/search?format=json&addressdetails=1&countrycodes=br&limit=8&accept-language=pt-BR&viewbox=${vb}&q=${encodeURIComponent(q)}`),
-    getJson(`${PHOTON}?limit=8&lat=${perto[0]}&lon=${perto[1]}&q=${encodeURIComponent(sep ? sep.rua + ' ' + sep.num + (sep.cidade ? ' ' + sep.cidade : '') : q)}`),
-    estruturada,
+    getJson(`${PHOTON}?limit=8&lat=${perto[0]}&lon=${perto[1]}&q=${encodeURIComponent(q)}`),
   ]);
-  if (n.status === 'rejected' && p.status === 'rejected' && e.status === 'rejected') throw new Error('sem busca');
+  if (n.status === 'rejected' && p.status === 'rejected') throw new Error('sem busca');
   const todos = [
-    ...(e.status === 'fulfilled' ? e.value.map(lugarNominatim) : []),
     ...(p.status === 'fulfilled' ? (p.value.features || []).map(lugarPhoton) : []),
     ...(n.status === 'fulfilled' ? n.value.map(lugarNominatim) : []),
   ].filter((r) => r.nome && Number.isFinite(r.lat) && Number.isFinite(r.lng));
-  const temNum = (r) => !!sep && new RegExp(`(^|[^0-9])${sep.num}\\s*$`, 'i').test(r.nome.split(' · ')[0]);
   const vistos = [];
   const unicos = todos.filter((r) => {
     const ja = vistos.some((v) => hav([v.lat, v.lng], [r.lat, r.lng]) < 0.06 && (norm(v.nome) === norm(r.nome) || norm(v.nome).includes(norm(r.nome)) || norm(r.nome).includes(norm(v.nome))));
     if (!ja) vistos.push(r);
     return !ja;
   });
-  // número exato primeiro; depois as mais perto
-  const ordem = (r) => (temNum(r) ? 0 : 1);
-  const lista = unicos.sort((a, b) => ordem(a) - ordem(b) || hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng])).slice(0, 8);
-  if (sep && !lista.some(temNum)) {
-    // o mapa não tem esse número: usa a rua mais parecida, com o número digitado, e avisa que é aproximado
-    const rua = lista.find((r) => norm(r.nome).includes(norm(sep.rua).replace(TIPO_PREFIXO, '')) || norm(sep.rua).includes(norm(r.nome.split(',')[0])));
-    if (rua) {
-      const base = rua.nome.split(',')[0];
-      lista.unshift({ ...rua, nome: `${base}, ${sep.num}`, semNumero: false, aprox: true });
-      if (lista.length > 8) lista.pop();
-    }
-  }
-  return lista;
+  return unicos.sort((a, b) => hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng])).slice(0, 8);
 }
-const TIPO_PREFIXO = /^(rua|avenida|av|travessa|alameda|rodovia|estrada)\s+/;

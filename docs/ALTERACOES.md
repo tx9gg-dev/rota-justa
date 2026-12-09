@@ -29,3 +29,15 @@
 - Mapa escuro com ruas bem mais visíveis (ruas, prédios, água e textos clareados em cima do estilo do OpenFreeMap).
 - `supabase/migrar-cpf.sql`: contas antigas (e-mail real) passam a entrar por CPF + mesma senha.
 - v5.2: tela inicial do passageiro mais compacta (aviso "N online" ao lado do nome, sem a lista de Recentes, favoritos com espaço certo abaixo da busca e Casa primeiro); o aviso de motoristas online aparece logo ao entrar.
+
+## v6
+- **Notificações push** (passageiro e motorista): nova corrida perto, motorista aceitou/chegou, corrida iniciada/finalizada/cancelada, mensagem do chat. Ver docs/PUSH.md.
+- **Chat só texto** na corrida (respostas rápidas, não lidas, limite contra spam). Sem ligação.
+- **Compartilhar viagem**: link /viagem/#token, sem login, mostra mapa ao vivo, motorista e placa; some ao fim da corrida.
+- **Placa em destaque** + foto/carro do motorista na tela do passageiro.
+- **Corrida para outra pessoa** (nome de quem vai).
+- **Denúncia e bloqueio**: passageiro/motorista denuncia e bloqueia; admin analisa na aba Denúncias e pode bloquear/desbloquear a conta.
+- **Ganhos do motorista** (hoje, semana, mês, meta diária) e **mapa de calor** de pedidos.
+- **Painel Números** no admin: corridas por dia, horário de pico, motoristas mais ativos.
+- Percurso some no mapa conforme o motorista passa; seletor de estilo de mapa em Ajustes.
+- Banco: `supabase/v6.sql` (testado em PostgreSQL real: SEGURANCA OK, V5 OK, V6 OK). Não testado em celular/Supabase reais.

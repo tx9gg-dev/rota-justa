@@ -1,7 +1,7 @@
-import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER, GOOGLE_MAPS_KEY, MAPA_PROVEDOR } from './config.js';
-import { CarroAnimado } from './animar.js';
-import { escuroAgora, definirAparencia } from './tema.js';
-import { usaGoogle, criarSessao, urlTiles, buscarCopyright } from './mapa-google.js';
+import { lerModo, setModo } from './tema.js';
+import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER, ESTILOS } from './config.js';
+
+export const lerEstilo = () => { try { const v = localStorage.getItem('rj-estilo'); return ESTILOS[v] ? v : 'detalhado'; } catch (e) { return 'detalhado'; } };
 
 const L = window.L;
 
@@ -31,8 +31,24 @@ function vetorial() {
   return _vet;
 }
 
-/** Qual mapa está valendo (para o teste e para a tela de configurações): 'google' ou 'osm'. */
-export const provedorAtual = () => document.documentElement.dataset.mapa || 'osm';
+/** O estilo escuro do OpenFreeMap deixa as ruas quase invisíveis: aqui clareamos ruas, textos e fundo. */
+function clarearEscuro(g) {
+  try {
+    const rua = (id) => (/motorway|trunk|primary/.test(id) ? '#c3cfd5' : /secondary|tertiary/.test(id) ? '#a4b4bc' : '#8497a1');
+    for (const l of g.getStyle().layers) {
+      const id = l.id || '', sl = l['source-layer'] || '';
+      try {
+        if (l.type === 'background') g.setPaintProperty(id, 'background-color', '#27323a');
+        else if (l.type === 'line' && sl === 'transportation' && !/rail|ferry|aerial|ski|cable/.test(id)) {
+          g.setPaintProperty(id, 'line-color', /casing|outline/.test(id) ? '#1a2227' : rua(id));
+        } else if (l.type === 'fill' && sl === 'building') g.setPaintProperty(id, 'fill-color', '#34424b');
+        else if (l.type === 'fill' && sl === 'water') g.setPaintProperty(id, 'fill-color', '#1a3946');
+        else if (l.type === 'fill' && /landcover|landuse|park/.test(sl + id)) g.setPaintProperty(id, 'fill-color', '#2d3b38');
+        else if (l.type === 'symbol') { g.setPaintProperty(id, 'text-color', '#e1e8eb'); g.setPaintProperty(id, 'text-halo-color', '#1b2327'); g.setPaintProperty(id, 'text-halo-width', 1.4); }
+      } catch (e) { /* camada sem essa propriedade */ }
+    }
+  } catch (e) { /* estilo ainda não carregou */ }
+}
 
 export function criarMapa(el, onClick) {
   if (!L) {
@@ -40,89 +56,62 @@ export function criarMapa(el, onClick) {
     return null;
   }
   const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
+  // Mapa de imagens aparece na hora; o vetorial (estilo Google Maps) entra por cima quando carregar.
+  let chaveEst = lerEstilo();
+  const sat = () => !!ESTILOS[chaveEst].raster;
+  const base = L.tileLayer(sat() ? ESTILOS.satelite.raster : TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
+  let escuro = lerModo();
+  const estilo = () => (escuro ? MAP_STYLE_ESCURO : (ESTILOS[chaveEst].url || MAP_STYLE));
+  let gl = null;
   const el2 = m.getContainer();
-  let escuro = escuroAgora();
-  el2.classList.toggle('mapa-escuro', escuro);
-  let base = null, gl = null, camadaG = null, atribG = null, sessaoG = null, usandoGoogle = false;
-  const estilo = () => (escuro ? MAP_STYLE_ESCURO : MAP_STYLE);
-
-  /* ---- mapa padrão: imagens do OpenStreetMap na hora; o vetorial (estilo Google Maps) entra por cima quando carregar ---- */
-  function ligarOsm() {
-    usandoGoogle = false; document.documentElement.dataset.mapa = 'osm';
-    if (camadaG) { try { m.removeLayer(camadaG); } catch (e) {} camadaG = null; }
-    if (atribG) { atribG.remove(); atribG = null; }
-    if (!base) base = L.tileLayer(TILE_URL, { maxZoom: 19, detectRetina: false }).addTo(m);
-    vetorial().then((ok) => {
-      if (!ok || usandoGoogle || gl || !m._container || !m._container.isConnected) return;
-      gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
-      const g = gl.getMaplibreMap && gl.getMaplibreMap();
-      const trocar = () => { try { if (base) m.removeLayer(base); base = null; } catch (e) {} };
-      if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
-    });
-  }
-
-  /* ---- mapa do Google (só com chave): tiles de ruas pela Map Tiles API. Qualquer falha volta para o padrão. ---- */
-  function voltarOsm(motivo) {
-    console.warn('Mapa do Google desligado, voltando ao mapa padrão:', motivo);
-    document.documentElement.dataset.mapaMotivo = String(motivo || '');
-    ligarOsm();
-  }
-  async function ligarGoogle() {
-    try {
-      const sessao = await criarSessao(GOOGLE_MAPS_KEY, { escuro });
-      if (escuro !== escuroAgora()) return;     // a aparência mudou enquanto esperava: a troca seguinte cuida disso
-      sessaoG = sessao.session;
-      const velha = camadaG;
-      camadaG = L.tileLayer(urlTiles(sessaoG, GOOGLE_MAPS_KEY), { maxZoom: 19, detectRetina: false, className: 'tiles-google' }).addTo(m);
-      let erros = 0;
-      camadaG.on('tileerror', () => { if (++erros === 6 && usandoGoogle) voltarOsm('os tiles do Google não carregaram (cota, chave ou rede)'); });
-      camadaG.once('load', () => { if (velha) { try { m.removeLayer(velha); } catch (e) {} } });
-      if (base) { try { m.removeLayer(base); } catch (e) {} base = null; }
+  const marcar = () => { el2.classList.toggle('mapa-escuro', escuro); el2.classList.toggle('mapa-sat', sat()); };
+  marcar();
+  const criarGl = () => vetorial().then((ok) => {
+    if (!ok || gl || sat() || !m._container || !m._container.isConnected) return;
+    gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
+    const g = gl.getMaplibreMap && gl.getMaplibreMap();
+    const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
+    if (g) { g.on('style.load', () => { if (escuro) clarearEscuro(g); }); if (escuro && g.isStyleLoaded()) clarearEscuro(g); }
+    if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
+  });
+  if (!sat()) criarGl();
+  /** Troca o estilo do mapa (detalhado, colorido, limpo ou satélite) e lembra a escolha. */
+  const setEstilo = (chave) => {
+    if (!ESTILOS[chave]) return;
+    chaveEst = chave;
+    try { localStorage.setItem('rj-estilo', chave); } catch (e) { /* ignora */ }
+    marcar();
+    if (sat()) {
       if (gl) { try { m.removeLayer(gl); } catch (e) {} gl = null; }
-      usandoGoogle = true; document.documentElement.dataset.mapa = 'google';
-      mostrarDireitos();
-    } catch (e) { voltarOsm(e.message); }
-  }
-  // O Google exige mostrar o nome "Google Maps" e o texto de direitos da área visível, sempre visíveis (não escondidos pela folha de baixo).
-  function mostrarDireitos() {
-    if (!atribG) {
-      atribG = document.createElement('div'); atribG.className = 'gattr'; atribG.textContent = 'Google Maps';
-      el2.parentElement.appendChild(atribG);
+      base.setUrl(ESTILOS.satelite.raster); if (!m.hasLayer(base)) base.addTo(m);
+    } else {
+      base.setUrl(TILE_URL);
+      const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
+      if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } } else criarGl();
     }
-    clearTimeout(mostrarDireitos.t);
-    mostrarDireitos.t = setTimeout(async () => {
-      if (!usandoGoogle || !sessaoG) return;
-      const b = m.getBounds();
-      const txt = await buscarCopyright(sessaoG, GOOGLE_MAPS_KEY, m.getZoom(), { north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() });
-      if (atribG) atribG.textContent = 'Google Maps' + (txt ? ' · ' + txt : '');
-    }, 600);
-  }
-  if (usaGoogle(GOOGLE_MAPS_KEY, MAPA_PROVEDOR)) { m.on('moveend', () => { if (usandoGoogle) mostrarDireitos(); }); ligarGoogle(); } else ligarOsm();
-
-  /* ---- claro/escuro: segue a aparência do app (configurações) e o botão do mapa ---- */
-  let atualizarBotao = () => {};
-  const aplicar = () => {
-    escuro = escuroAgora(); atualizarBotao();
-    el2.classList.toggle('mapa-escuro', escuro);
-    if (usandoGoogle) { ligarGoogle(); return; }
+  };
+  // Botão claro/escuro (lembra a escolha neste aparelho)
+  let botao = null;
+  const aplicarEscuro = (v) => {
+    escuro = !!v; setModo(escuro);
+    if (botao) { botao.textContent = escuro ? '☀️' : '🌙'; botao.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); }
+    marcar();
     const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
-    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }
+    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }   // 'style.load' reaplica o clareamento
   };
   const Botao = L.Control.extend({
     onAdd() {
-      const b = L.DomUtil.create('button', 'mapmode');
+      const b = botao = L.DomUtil.create('button', 'mapmode');
       b.type = 'button';
-      atualizarBotao = () => { b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'); };
-      atualizarBotao();
+      b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro');
       L.DomEvent.disableClickPropagation(b);
-      b.onclick = () => definirAparencia(escuro ? 'claro' : 'escuro');   // o app inteiro troca junto com o mapa
+      b.onclick = () => aplicarEscuro(!escuro);
       return b;
     },
   });
   new Botao({ position: 'topright' }).addTo(m);
-  window.addEventListener('rj-aparencia', aplicar);
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution(TILE_ATTR).addTo(m);
-  const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '', frota: new Map(), rotaLinha: null, ultimoSeguir: 0 };
+  const mp = { m, g: L.layerGroup().addTo(m), car: null, chave: '', frota: [], setEscuro: aplicarEscuro, escuro: () => escuro, setEstilo, estilo: () => chaveEst };
   if (onClick) m.on('click', (e) => onClick([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]));
   setTimeout(() => m.invalidateSize(), 200);
   return mp;
@@ -143,15 +132,10 @@ export function destino(mp, ll, nome) {
     .addTo(mp.g);
 }
 
-export function linha(mp, pts, { tracejada = false, cor = '#FF6B57' } = {}) {
-  if (!mp || !pts || pts.length < 1) return null;
-  if (pts.length < 2) return null;
-  L.polyline(pts, { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', interactive: false }).addTo(mp.g);
-  mp.rotaLinha = L.polyline(pts, { color: cor, weight: 5, lineCap: 'round', dashArray: tracejada ? '1 9' : null, interactive: false }).addTo(mp.g);
-  return mp.rotaLinha;
+export function linha(mp, pts, { tracejada = false, cor = '#FF6B57', largura = 5, opacidade = 1 } = {}) {
+  if (!mp || !pts || pts.length < 2) return;
+  L.polyline(pts, { color: cor, weight: largura, opacity: opacidade, lineCap: 'round', lineJoin: 'round', dashArray: tracejada ? '1 9' : null }).addTo(mp.g);
 }
-export function encurtarLinha(mp, pts) { if(mp?.rotaLinha&&pts?.length>1) mp.rotaLinha.setLatLngs(pts); }
-
 
 export function enquadrar(mp, pts, { baixo = 320, chave } = {}) {
   if (!mp) return;
@@ -166,16 +150,85 @@ export function enquadrar(mp, pts, { baixo = 320, chave } = {}) {
   }
 }
 
-const iconeCarro = (classe='') => L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="carico ${classe}"><svg viewBox="0 0 30 30"><ellipse cx="15" cy="17" rx="9" ry="12" fill="rgba(0,0,0,.22)"/><rect x="6" y="2" width="18" height="26" rx="8" fill="var(--teal)" stroke="#fff" stroke-width="2"/><rect x="9.5" y="8" width="11" height="7" rx="2.5" fill="var(--coral)"/></svg></div>`});
-function novoCarro(mp,classe='',aoMover=null){return new CarroAnimado({criar:ll=>L.marker(ll,{icon:iconeCarro(classe),interactive:false,keyboard:false,zIndexOffset:classe?500:1000}).addTo(mp.m),aoMover});}
-export function moverCarro(mp,ll,rumo=null,aoMover=null){if(!mp||!ll)return;if(!mp.car)mp.car=novoCarro(mp);mp.car.aoMover=aoMover;mp.car.alvo(ll,rumo);}
-export function rotaDoCarro(mp,rota){if(mp?.car)mp.car.definirRota(rota)}
-export function removerCarro(mp){if(mp?.car){mp.car.remover();mp.car=null}}
-export function frotaNoMapa(mp,lista){if(!mp)return;const vivos=new Set();for(const d of lista||[]){if(!d?.id||!Number.isFinite(+d.lat)||!Number.isFinite(+d.lng))continue;vivos.add(d.id);let c=mp.frota.get(d.id);if(!c){c=novoCarro(mp,'vizinho');mp.frota.set(d.id,c)}c.alvo([+d.lat,+d.lng],d.rumo??null)}for(const [id,c] of mp.frota)if(!vivos.has(id)){c.remover();mp.frota.delete(id)}}
-export const limparFrota=mp=>frotaNoMapa(mp,[]);
-export function pontoVoce(mp,ll){if(!mp||!ll)return;L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="voce"><i></i><b></b></div>',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false}).addTo(mp.g)}
-export function pulso(mp,ll){if(!mp||!ll)return;L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="pulso"><i></i><b></b></div>',iconSize:[40,40],iconAnchor:[20,20]}),interactive:false}).addTo(mp.g)}
-export function seguir(mp,ll,{zoom=17,abaixo=.22,agora=Date.now(),forcar=false}={}){if(!mp||!ll||(!forcar&&agora-mp.ultimoSeguir<250))return;mp.ultimoSeguir=agora;const m=mp.m,p=m.project(ll,zoom);p.y-=m.getSize().y*abaixo;m.setView(m.unproject(p,zoom),zoom,{animate:false})}
+/* ---------------------------------------------------------------- carros */
+// Carro visto de cima, com sombra, vidros e faróis. A cor segue o tema do app.
+const carroSvg = (cor) => `<svg viewBox="0 0 40 72" aria-hidden="true">
+  <ellipse cx="21" cy="41" rx="17" ry="32" fill="#000" opacity=".22"/>
+  <path d="M20 3C30 3 35 10 35 20V54C35 64 29 69 20 69S5 64 5 54V20C5 10 10 3 20 3Z" fill="${cor}" stroke="#fff" stroke-width="2.6"/>
+  <path d="M10 22Q20 16.5 30 22L28 32Q20 29 12 32Z" fill="#17282A" opacity=".92"/>
+  <rect x="10.5" y="32" width="19" height="15" rx="4" fill="#fff" opacity=".28"/>
+  <path d="M12 49Q20 52 28 49L30 57Q20 61 10 57Z" fill="#17282A" opacity=".88"/>
+  <ellipse cx="11.5" cy="7.5" rx="3" ry="2" fill="#FFF1B0"/><ellipse cx="28.5" cy="7.5" rx="3" ry="2" fill="#FFF1B0"/>
+  <rect x="1.5" y="24" width="4.5" height="6" rx="2" fill="${cor}" stroke="#fff" stroke-width="1.6"/><rect x="34" y="24" width="4.5" height="6" rx="2" fill="${cor}" stroke="#fff" stroke-width="1.6"/>
+</svg>`;
+const iconeCarro = (cor, escala = 1) => {
+  const w = Math.round(30 * escala), h = Math.round(54 * escala);
+  return L.divIcon({ className: '', iconSize: [w, h], iconAnchor: [w / 2, h / 2], html: `<div class="carico" style="width:${w}px;height:${h}px">${carroSvg(cor)}</div>` });
+};
+
+const rad = (g) => (g * Math.PI) / 180;
+/** Direção (graus, 0 = norte) de a para b. */
+export function rumo(a, b) {
+  const dy = b.lat - a.lat, dx = (b.lng - a.lng) * Math.cos(rad((a.lat + b.lat) / 2));
+  return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+}
+function girarCarro(mk, ang) {
+  const atual = mk._ang == null ? ang : mk._ang;
+  mk._ang = atual + ((((ang - atual) % 360) + 540) % 360) - 180; // sempre pelo lado mais curto
+  const el = mk.getElement && mk.getElement();
+  const c = el && el.querySelector('.carico');
+  if (c) c.style.transform = `rotate(${mk._ang}deg)`;
+}
+/** Desliza o marcador até o novo ponto (suave) e vira o carro para onde ele anda. */
+export function deslizar(mk, ll, ms) {
+  const de = mk.getLatLng(), para = L.latLng(ll), dist = de.distanceTo(para);
+  if (dist < 2) return;
+  if (mk._raf) cancelAnimationFrame(mk._raf);
+  if (dist > 800) { mk.setLatLng(para); mk._raf = null; return; } // salto grande: não faz sentido animar
+  if (dist > 6) girarCarro(mk, rumo(de, para));
+  const t0 = performance.now(), dur = ms || Math.min(5000, Math.max(700, dist * 90));
+  const passo = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    mk.setLatLng([de.lat + (para.lat - de.lat) * k, de.lng + (para.lng - de.lng) * k]);
+    mk._raf = k < 1 ? requestAnimationFrame(passo) : null;
+  };
+  mk._raf = requestAnimationFrame(passo);
+}
+
+/** O carro do motorista da corrida (destaque). A primeira vez aparece parado; depois desliza. */
+export function moverCarro(mp, ll) {
+  if (!mp || !ll) return;
+  if (!mp.car) {
+    mp.car = L.marker(ll, { icon: iconeCarro('var(--coral)', 1.1), interactive: false, zIndexOffset: 1000 }).addTo(mp.m);
+    return;
+  }
+  deslizar(mp.car, ll);
+}
+export function removerCarro(mp) {
+  if (mp && mp.car) {
+    if (mp.car._raf) cancelAnimationFrame(mp.car._raf);
+    mp.car.remove();
+    mp.car = null;
+  }
+}
+
+/** Posição atual do carro do motorista (para a câmera seguir). */
+export const posCarro = (mp) => (mp && mp.car ? mp.car.getLatLng() : null);
+
+/** Carros livres por perto (menores, na cor do tema). Reaproveita os marcadores para eles deslizarem em vez de pular. */
+export function frota(mp, pontos) {
+  if (!mp) return;
+  const sobra = [...mp.frota], novos = [];
+  for (const p of pontos || []) {
+    let k = -1, kd = 600;
+    sobra.forEach((m, i) => { const d = m.getLatLng().distanceTo(p); if (d < kd) { kd = d; k = i; } });
+    if (k >= 0) { const m = sobra.splice(k, 1)[0]; deslizar(m, p, 3000); novos.push(m); }
+    else novos.push(L.marker(p, { icon: iconeCarro('var(--teal)', 0.72), interactive: false, zIndexOffset: 300 }).addTo(mp.m));
+  }
+  sobra.forEach((m) => { if (m._raf) cancelAnimationFrame(m._raf); m.remove(); });
+  mp.frota = novos;
+}
+export const removerFrota = (mp) => frota(mp, []);
 
 /** Marcador numerado (resultado de busca). `aoTocar` recebe o número. */
 export function numerado(mp, ll, n, { aoTocar, ativo = false } = {}) {
@@ -185,4 +238,16 @@ export function numerado(mp, ll, n, { aoTocar, ativo = false } = {}) {
     keyboard: false, zIndexOffset: 500,
   }).addTo(mp.g);
   if (aoTocar) mk.on('click', () => aoTocar(n));
+}
+
+/** Mapa de calor simples: manchas por onde saíram mais pedidos (amarelo → laranja → vermelho). */
+export function calor(mp, celulas) {
+  if (!mp) return;
+  if (!mp.cg) mp.cg = L.layerGroup().addTo(mp.m);
+  mp.cg.clearLayers();
+  const max = Math.max(1, ...celulas.map((c) => c.pedidos));
+  celulas.forEach((c) => {
+    const k = c.pedidos / max;
+    L.circle([c.lat, c.lng], { radius: 560, stroke: false, fillColor: k > 0.66 ? '#E11D48' : k > 0.33 ? '#F97316' : '#FACC15', fillOpacity: 0.22 + 0.33 * k, interactive: false }).addTo(mp.cg);
+  });
 }
