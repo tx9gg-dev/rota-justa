@@ -1,6 +1,6 @@
 :root{--card:#fff;--tx:var(--teal);--mapbg:#DCEBE7;--teal:#0B5F63;--teal2:#0F7C80;--mint:#DFF1EC;--coral:#FF6B57;--coral2:#FF8A6B;--ink:#10282A;--sand:#FFF6EE;--muted:#6B8587;--line:#E3EEEC;--sheet:#fff}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--sand);color:var(--ink);-webkit-text-size-adjust:100%}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 a{color:var(--tx)}
@@ -325,3 +325,10 @@ body{font-family:"SF Pro Display","Inter",system-ui,-apple-system,"Segoe UI",Rob
 .hub-tabs button i{font-style:normal;font-size:21px;filter:grayscale(1);opacity:.6}
 .hub-tabs button.on{color:var(--tx)}
 .hub-tabs button.on i{filter:none;opacity:1}
+
+/* ===== v10.3: nome "Rota Justa" legível no tema escuro; mapa escuro mais nítido; sem "puxão" da tela ===== */
+:root[data-modo=escuro] .brandchip{background:rgba(27,35,39,.92);color:#e9f0f2;border-color:rgba(255,255,255,.1)}
+:root[data-modo=escuro] .pbtn{border-color:rgba(255,255,255,.35)}
+.shell{overscroll-behavior:none}
+.mapa-escuro{background:#2b3a3e!important}
+.mapa-escuro img.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.18) saturate(.6) sepia(.12)}

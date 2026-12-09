@@ -117,4 +117,23 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   assert.deepEqual(erros, []);
   console.log('ok B: painel arrastável (recolhe, abre, toque e foco)');
 }
+
+// C. tema escuro: o nome "Rota Justa" tem que ter contraste com o fundo da etiqueta
+{
+  const { p, erros } = await pagina({ 'rj-mapa': 'escuro', 'rj-pref': JSON.stringify({ hub: false }) });
+  await p.goto(base + '/');
+  await p.waitForSelector('.brandchip');
+  const cores = await p.evaluate(() => {
+    const e = document.querySelector('.brandchip'), cs = getComputedStyle(e);
+    const rgb = (t) => (t.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    return { fundo: rgb(cs.backgroundColor), texto: rgb(cs.color), modo: document.documentElement.getAttribute('data-modo') };
+  });
+  assert.equal(cores.modo, 'escuro');
+  const lum = ([r, g, b]) => { const c = [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const razao = (Math.max(lum(cores.fundo), lum(cores.texto)) + 0.05) / (Math.min(lum(cores.fundo), lum(cores.texto)) + 0.05);
+  assert.ok(razao > 7, 'contraste do nome no tema escuro: ' + razao.toFixed(2) + ' ' + JSON.stringify(cores));
+  await p.screenshot({ path: '/tmp/escuro-1.png', clip: { x: 0, y: 0, width: 400, height: 120 } });
+  assert.deepEqual(erros, []);
+  console.log('ok C: nome Rota Justa legível no tema escuro');
+}
 await b.close(); srv.close();

@@ -51,3 +51,9 @@
 - **Painel arrastável**: segure a barrinha do topo do painel e puxe para baixo — o painel desce e deixa só o campo de Embarque aparecendo (mais mapa); puxe para cima ou toque na barrinha para abrir. Escrever num campo abre sozinho. Vale para pedido, preço e corrida.
 - Testes: `tests/hub-folha.mjs` (novo), `tests/smoke.mjs` e mock atualizados.
 - Pendente: testar o arrastar com o dedo em celular real (iOS e Android) e ver o mapa escuro com tiles de verdade.
+
+## v10.3 (correções: mapa escuro, nome no tema escuro, arrastar do mapa)
+- **Nome "Rota Justa" no tema escuro**: ficava branco sobre etiqueta branca. Agora a etiqueta é escura no tema escuro (vale também no app do motorista). Teste `tests/hub-folha.mjs` (C) confere o contraste.
+- **Mapa escuro** (`site/shared/mapa-escuro.js`, novo): fundo cinza-esverdeado igual ao do app escuro e **ruas bem claras** (rua comum com contraste > 4:1 e avenidas > 7:1 sobre o fundo), nomes de ruas mais nítidos. As cores agora são aplicadas ao carregar o estilo e de novo no primeiro quadro desenhado, para não falhar em celular lento. Teste: `tests/unit-mapa-escuro.mjs`. Mapa de imagens de reserva também ficou mais nítido.
+- **Mapa "querendo sair da tela" ao arrastar rápido**: a animação nova é só do painel de baixo (barrinha); o mapa não tem animação própria. Reduzi a inércia do arrasto do mapa (para logo em vez de deslizar longe), limitei o mapa à área do Brasil (não foge para o vazio) e desliguei o "puxão" de rolagem da página (`overscroll-behavior`).
+- Pendente: confirmar em celular real se o arrasto rápido do mapa ficou bom (ajuste fino em `inertiaMaxSpeed`/`inertiaDeceleration` no `map.js`) e ver as ruas no mapa escuro com tiles de verdade.

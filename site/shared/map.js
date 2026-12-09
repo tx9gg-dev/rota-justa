@@ -1,5 +1,6 @@
 import { lerModo, setModo } from './tema.js';
 import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER, ESTILOS } from './config.js';
+import { clarearEscuro } from './mapa-escuro.js';
 
 export const lerEstilo = () => { try { const v = localStorage.getItem('rj-estilo'); return ESTILOS[v] ? v : 'detalhado'; } catch (e) { return 'detalhado'; } };
 
@@ -31,31 +32,17 @@ function vetorial() {
   return _vet;
 }
 
-/** O estilo escuro do OpenFreeMap deixa as ruas quase invisíveis: aqui clareamos ruas, textos e fundo. */
-function clarearEscuro(g) {
-  try {
-    const rua = (id) => (/motorway|trunk|primary/.test(id) ? '#d8e2e7' : /secondary|tertiary/.test(id) ? '#b9c8cf' : '#9db1bb');
-    for (const l of g.getStyle().layers) {
-      const id = l.id || '', sl = l['source-layer'] || '';
-      try {
-        if (l.type === 'background') g.setPaintProperty(id, 'background-color', '#334149');
-        else if (l.type === 'line' && sl === 'transportation' && !/rail|ferry|aerial|ski|cable/.test(id)) {
-          g.setPaintProperty(id, 'line-color', /casing|outline/.test(id) ? '#232e34' : rua(id));
-        } else if (l.type === 'fill' && sl === 'building') g.setPaintProperty(id, 'fill-color', '#3f4f59');
-        else if (l.type === 'fill' && sl === 'water') g.setPaintProperty(id, 'fill-color', '#25495a');
-        else if (l.type === 'fill' && /landcover|landuse|park/.test(sl + id)) g.setPaintProperty(id, 'fill-color', '#36473f');
-        else if (l.type === 'symbol') { g.setPaintProperty(id, 'text-color', '#eef3f5'); g.setPaintProperty(id, 'text-halo-color', '#222c32'); g.setPaintProperty(id, 'text-halo-width', 1.4); }
-      } catch (e) { /* camada sem essa propriedade */ }
-    }
-  } catch (e) { /* estilo ainda não carregou */ }
-}
-
 export function criarMapa(el, onClick) {
   if (!L) {
     el.innerHTML = '<div class="nomap">O mapa não carregou. Verifique a internet.</div>';
     return null;
   }
-  const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
+  // Arrastar rápido: o mapa para logo (sem "voar" para fora da tela) e não passa dos limites do Brasil.
+  const m = L.map(el, {
+    zoomControl: false, attributionControl: false,
+    inertiaDeceleration: 5000, inertiaMaxSpeed: 1400, easeLinearity: 0.3, bounceAtZoomLimits: false,
+    maxBounds: [[-34.5, -74.5], [6, -33]], maxBoundsViscosity: 1,
+  }).setView(CENTER, 14);
   // Mapa de imagens aparece na hora; o vetorial (estilo Google Maps) entra por cima quando carregar.
   let chaveEst = lerEstilo();
   const sat = () => !!ESTILOS[chaveEst].raster;
@@ -71,7 +58,12 @@ export function criarMapa(el, onClick) {
     gl = L.maplibreGL({ style: estilo(), interactive: false }).addTo(m);
     const g = gl.getMaplibreMap && gl.getMaplibreMap();
     const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
-    if (g) { g.on('style.load', () => { if (escuro) clarearEscuro(g); }); if (escuro && g.isStyleLoaded()) clarearEscuro(g); }
+    if (g) {
+      // as cores do mapa escuro entram quando o estilo carrega e de novo no primeiro quadro desenhado (garante nos celulares lentos)
+      const aplicar = () => { if (escuro) clarearEscuro(g); };
+      g.on('style.load', () => { aplicar(); g.once('idle', aplicar); });
+      if (g.isStyleLoaded()) aplicar(); else g.once('idle', aplicar);
+    }
     if (g) g.once('idle', trocar); // só some o mapa de imagens depois que o vetorial desenhou
   });
   if (!sat()) criarGl();
