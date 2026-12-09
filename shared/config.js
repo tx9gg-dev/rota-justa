@@ -16,7 +16,7 @@ export const TILE_ATTR = 'OpenFreeMap © OpenMapTiles · Dados © OpenStreetMap'
 //  - crie uma chave no Google Cloud, ative só a "Map Tiles API" e RESTRINJA a chave ao seu endereço (referenciadores HTTP);
 //  - a chave pode ficar aqui (ela é pública por natureza), por isso a restrição por endereço é obrigatória;
 //  - se a chave falhar ou o limite acabar, o app volta sozinho para o mapa padrão.
-export const GOOGLE_MAPS_KEY = AQ.Ab8RN6LNseoNakn9iGTU_gbMLM24VYlaS0TUDYpz_RCFu4C-gQ'';
+export const GOOGLE_MAPS_KEY = AQ.Ab8RN6LNseoNakn9iGTU_gbMLM24VYlaS0TUDYpz_RCFu4C-gQ;
 // 'auto' = usa o Google quando houver chave; 'osm' = força o mapa padrão mesmo com chave (para comparar);
 export const MAPA_PROVEDOR = 'auto';
 
