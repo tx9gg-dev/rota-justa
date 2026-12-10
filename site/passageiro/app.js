@@ -798,11 +798,17 @@ function orcar() {
 async function buscar(inputId, alvo, fn) {
   const q = ($(inputId) || {}).value;
   if (!q || !q.trim()) { alvo.msg = 'Digite um endereço.'; alvo.itens = []; return render(); }
+  const id = (alvo.seq = (alvo.seq || 0) + 1);   // ignora respostas de uma busca antiga
   alvo.msg = 'Buscando…'; alvo.itens = []; render();
+  // a primeira fonte que responder já aparece; o resto melhora a lista quando chega
+  const parcial = (itens) => { if (alvo.seq !== id) return; alvo.itens = itens; alvo.msg = ''; render(); const el = $(inputId); if (el) el.value = q; };
   try {
-    alvo.itens = await fn(q.trim());
+    const itens = await fn(q.trim(), parcial);
+    if (alvo.seq !== id) return;
+    alvo.itens = itens;
     alvo.msg = alvo.itens.length ? '' : 'Não achei esse lugar. Tente incluir a cidade.';
   } catch (e) {
+    if (alvo.seq !== id) return;
     alvo.msg = 'Não consegui buscar agora. Verifique a internet e tente de novo.';
     alvo.itens = [];
   }
@@ -885,7 +891,7 @@ async function acao(a, d) {
     case 'fav-origem': { const x = S.favs[+d.i]; if (x) definirOrigem(x.nome, +x.lat, +x.lng); break; }
     case 'embarque-voltar': ir('embarque'); break;
     case 'marcar-origem': ir('mapa-origem'); break;
-    case 'buscar-origem': buscar('#qOrigem', S.bOrigem, (q) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng] })); break;
+    case 'buscar-origem': buscar('#qOrigem', S.bOrigem, (q, ap) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng], aoParcial: ap })); break;
     case 'pick-origem': { const r = S.bOrigem.itens[+d.i]; if (r) definirOrigem(r.nome, r.lat, r.lng); break; }
     case 'origem-padrao': definirOrigem(ORIGEM_PADRAO.nome, ORIGEM_PADRAO.lat, ORIGEM_PADRAO.lng); break;
     case 'gps': pegarGps(); break;
@@ -902,10 +908,10 @@ async function acao(a, d) {
     case 'cidade-voltar': if (S.ajustando) { S.ajustando = null; ir('confirmar'); } else ir('home'); break;
     case 'aba2': S.aba2 = d.v; ir('home'); break;
     case 'precos': ir('precos'); break;
-    case 'buscar-dest': buscar('#qDest', S.bDest, (q) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng] })); break;
+    case 'buscar-dest': buscar('#qDest', S.bDest, (q, ap) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng], aoParcial: ap })); break;
     case 'pick-dest': { const r = S.bDest.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: cidadeTarifa(r), semNumero: r.semNumero, aprox: r.aprox }); break; }
     case 'centro-cidade': { const t = tarifaDe(S.cidade.cidade); escolherDestino({ nome: 'Centro de ' + t.cidade, lat: t.lat, lng: t.lng, cidade: t.cidade }); break; }
-    case 'buscar-rua': buscar('#qRua', S.bRua, (q) => buscarNaCidade(q, S.cidade)); break;
+    case 'buscar-rua': buscar('#qRua', S.bRua, (q, ap) => buscarNaCidade(q, S.cidade, { aoParcial: ap })); break;
     case 'pick-rua': { const r = S.bRua.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: S.cidade.cidade, semNumero: r.semNumero, aprox: r.aprox }); break; }
     case 'marcar-destino': ir('mapa-destino'); break;
     case 'buscar-outro': buscar('#qOutro', S.bOutro, (q) => buscarEndereco(q)); break;
