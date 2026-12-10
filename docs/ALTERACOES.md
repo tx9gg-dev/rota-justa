@@ -141,3 +141,7 @@ Conferido em PostgreSQL 16: todas as tabelas com RLS, nenhuma função aberta ao
 - **Motorista mais ágil**: botão "Recusar" (o pedido continua para os outros motoristas, que já recebem ao mesmo tempo); tela fica acesa enquanto está online; ao voltar para o app confere pedidos na hora; aviso no celular de corrida nova vibra forte e fica na tela até tocar (precisa dos Avisos ativados em Ajustes do motorista).
 - Testes: smoke (selo e gorjeta), unit-erros, unit-mapa-rota, `tests/v12.sql` na seguranca.sh.
 - Não testado: celular real, Supabase de verdade, mapa com os mapas reais, push no Android.
+
+## v12.1 (motorista: painel recolhível e carro visível)
+- **Corrigido:** no app do motorista o painel branco ficava na frente do carro no mapa. Agora (1) o painel tem a **barrinha** para puxar para baixo (ou tocar): recolhido, só ficam à mostra o tempo/distância e os botões Voz/Seguir; (2) ao seguir o carro, o mapa **centraliza o carro na parte livre** (entre a faixa de manobra e o painel), com o painel aberto ou recolhido; (3) pedido novo abre o painel sozinho. Código novo em `site/shared/folha.js` (o app do passageiro continua com o dele, sem mudança).
+- Pendente: ver com o dedo no celular real (o teste automático só confere o toque na barrinha e a posição do painel).

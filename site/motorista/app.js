@@ -12,9 +12,15 @@ import { criarChat } from '../shared/chat.js';
 import { estadoPush, ativarPush, desativarPush, textoPush } from '../shared/push.js';
 import { ic, setaNav } from '../shared/icones.js';
 import { htmlExcluir, excluirConta } from '../shared/excluir.js';
+import { criarFolha } from '../shared/folha.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
+/** Painel de baixo arrastável: recolhido, deixa à mostra só o tempo/distância e os botões. */
+const folha = criarFolha(sheet, {
+  alvo: () => sheet.querySelector('.navbtns') || sheet.querySelector('.navinfo') || sheet.querySelector('.req2-top, h2'),
+  aoMudar: () => { if (S.seguir && S.pos && navAtivo()) setTimeout(() => mp && mp.m.panTo(centroVisivel(S.pos), { animate: true, duration: 0.5 }), 60); },
+});
 const PAG = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro' };
 const DOCS = [
   ['cnh', 'CNH (frente e verso, com EAR)'],
@@ -412,14 +418,27 @@ function desenhar() {
     } else linha(mp, S.rotaPts || [o, d]);
     if (S.pos) moverCarro(mp, S.pos);
     if (nav && S.seguir && S.pos) {
-      if (!nav.zoomed) { mp.m.setView(S.pos, 17); nav.zoomed = true; }
-      else mp.m.panTo(S.pos, { animate: true, duration: 0.8 });
+      if (!nav.zoomed) { mp.m.setView(centroVisivel(S.pos, 17), 17); nav.zoomed = true; }
+      else mp.m.panTo(centroVisivel(S.pos), { animate: true, duration: 0.8 });
     } else enquadrar(mp, S.pos ? [S.pos, o, d] : [o, d], { chave: `r|${c.id}|${c.status}` });
   } else {
     if (S.pos) { moverCarro(mp, S.pos); enquadrar(mp, [S.pos], { chave: 'p|' + (S.online ? 1 : 0) }); }
     else { removerCarro(mp); enquadrar(mp, [CENTER], { chave: 'centro' }); }
     S.pedidos.forEach((p) => ponto(mp, [p.origem_lat, p.origem_lng], { raio: 7 }));
   }
+}
+
+/** Ponto onde o mapa deve ficar centrado para o carro aparecer no meio da parte livre (entre a faixa de manobra e o painel). */
+function centroVisivel(pos, zoom) {
+  try {
+    const m = mp.m, z = zoom || m.getZoom();
+    const nb = $('#navbar');
+    const topo = nb && !nb.hidden ? nb.getBoundingClientRect().bottom : 0;
+    const base = folha.topoFinal();
+    if (!(base > topo + 80)) return pos;
+    const dy = m.getSize().y / 2 - (topo + base) / 2;
+    return m.unproject(m.project(pos, z).add([0, dy]), z);
+  } catch (e) { return pos; }
 }
 
 /* ------------------------------------------------------------------ fluxo */
@@ -429,13 +448,14 @@ function render() {
   if (S.perfil) pbtn.innerHTML = avatar(S.perfil, 40);
   const t = TELAS[S.tela] || TELAS.boot;
   sheet.className = 'sheet' + (t.full ? ' full' : '');
-  sheet.innerHTML = t.html();
+  sheet.innerHTML = (t.full ? '' : '<div class="alca" role="button" tabindex="0" aria-label="Recolher ou abrir o painel"></div>') + t.html();
+  folha.aplicar(!!folha.st.min && !t.full);
   desenhar();
   mostrarCalor();
   atualizarSom();
   atualizarNav();
 }
-function ir(t) { S.tela = t; render(); }
+function ir(t) { S.tela = t; folha.st.min = false; render(); }
 
 /** Toca a chamada enquanto houver pedido esperando e o motorista estiver livre. */
 function atualizarSom() {
@@ -576,6 +596,7 @@ function avisarNovos(lista) {
   for (const c of lista) {
     if (S.vistos.has(c.id)) continue;
     S.vistos.add(c.id);
+    folha.st.min = false; // pedido novo: abre o painel para o motorista ver
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('Nova corrida', { body: `${brl(c.preco)} · ${c.origem_nome} → ${c.destino_nome}`, tag: 'corrida-' + c.id }); } catch (e) { /* ignora */ }
     }
