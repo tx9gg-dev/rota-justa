@@ -1,7 +1,7 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, VERSAO_TERMOS, ESTILOS } from '../shared/config.js';
 import { carregarConfig, lerModo, setModo, lerFonte, setFonte } from '../shared/tema.js';
-import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
+import { msgAuth, msgAmigavel, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
 import { rota } from '../shared/geo.js';
@@ -36,7 +36,7 @@ if (mp) mp.m.on('dragstart', () => { if (S.nav && S.seguir) { S.seguir = false; 
 const voz = () => { try { return localStorage.getItem('rj-voz') !== '0'; } catch (e) { return true; } };
 const falarSe = (t) => { if (voz()) falar(t); };
 let canal = null, canalMeu = null, poll = null, watchId = null, ultimoEnvio = 0, iniciando = false, chat = null, tCalor = null;
-const msgErro = (e) => (e && e.message) || 'Algo deu errado. Tente de novo.';
+const msgErro = (e) => msgAmigavel(e);
 const primeiroNome = () => ((S.perfil && S.perfil.nome) || '').split(' ')[0] || '';
 
 /* ------------------------------------------------------------------ telas */
@@ -67,7 +67,7 @@ const TELAS = {
     html: () => `<h1>Complete seu cadastro</h1><p class="hint">Precisamos conferir seus dados antes de liberar corridas. Leva uns minutos.</p>
       <form id="fOnb" novalidate>
         <h4>Ajustes do app</h4>
-    <div class="opc" style="display:block"><span>Estilo do mapa<small>Detalhado, colorido, limpo ou satélite</small></span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
+    <div class="opc" style="display:block"><span>Estilo do mapa</span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
     <div class="opc"><span>Voz na navegação<small>Fala as curvas e o destino</small></span><button class="tgl ${voz() ? 'on' : ''}" data-act="voz" aria-label="alternar"></button></div>
     <div class="opc"><span>Som de nova corrida<small>Toca enquanto houver pedido esperando</small></span><button class="tgl ${emMudo() ? '' : 'on'}" data-act="mudo" aria-label="alternar"></button></div>
     <div class="opc"><span>Tema escuro<small>App e mapa, melhor para dirigir à noite</small></span><button class="tgl ${lerModo() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
@@ -139,7 +139,7 @@ function formCadastro() {
 
 function cabecalho() {
   const m = S.mot;
-  return `<div class="driver">${avatar(S.perfil, 46)}<div style="flex:1"><b>${esc(S.perfil.nome)}</b><small>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())} · ${S.online ? 'Online' : 'Offline'}</small></div>
+  return `<div class="driver">${avatar(S.perfil, 46)}<div style="flex:1"><b>${esc(S.perfil.nome)}<i class="selo" title="Motorista verificado" aria-label="Motorista verificado">${ic('escudo', { tam: 15 })}</i></b><small>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())} · ${S.online ? 'Online' : 'Offline'}</small></div>
     <button class="sino" data-act="mudo" aria-label="${emMudo() ? 'Ativar som' : 'Silenciar'}">${ic(emMudo() ? 'sinomudo' : 'sino')}</button><button class="sw ${S.online ? 'on' : ''}" data-act="online" aria-label="Ficar online"><i></i></button></div>
     <div class="stats"><div><small>Hoje</small><b>${brl(S.ganhosHoje)}</b></div><div><small>Corridas</small><b>${m.total_corridas}</b></div><div><small>Nota</small><b>${Number(m.nota_media).toFixed(1).replace('.', ',')}</b></div></div>${metaBarra()}`;
 }
@@ -159,7 +159,7 @@ function htmlPainel() {
           <div class="campo ro"><small>Destino${c.cidade_destino ? ' · ' + esc(c.cidade_destino) : ''}</small><b>${esc(c.destino_nome)}</b></div>
         </div></div>
         <button class="btn grande" data-act="aceitar" data-id="${esc(c.id)}">Aceitar corrida</button>
-        <button class="ghostbtn" data-act="dispensar" data-id="${esc(c.id)}">Agora não</button></div>`;
+        <button class="ghostbtn" data-act="dispensar" data-id="${esc(c.id)}">Recusar</button></div>`;
     }).join('')}`;
   }
   const ep = estadoPush();
@@ -187,7 +187,7 @@ function htmlGanhos() {
   const barras = dias.map((d) => `<div class="bar"><b>${+d.valor ? Math.round(+d.valor) : ''}</b><div class="col"><i style="height:${Math.round((+d.valor / max) * 100)}%"></i></div><small>${diaCurto(d.dia)}</small></div>`).join('');
   return `<button class="back" data-act="ganhos-voltar">‹ Voltar</button><h2>Meus ganhos</h2>
     <div class="stats"><div><small>Hoje</small><b>${brl(+g.hoje)}</b></div><div><small>Semana</small><b>${brl(+g.semana)}</b></div><div><small>Mês</small><b>${brl(+g.mes)}</b></div></div>
-    <p class="hint">${g.corridas_hoje} corrida${g.corridas_hoje === 1 ? '' : 's'} hoje · ${g.corridas_semana} na semana. Valores das corridas finalizadas, antes de combustível e despesas.</p>
+    <p class="hint">${g.corridas_hoje} corrida${g.corridas_hoje === 1 ? '' : 's'} hoje · ${g.corridas_semana} na semana${+g.gorjetas_semana ? ` · ${brl(+g.gorjetas_semana)} em gorjetas (fora do total)` : ''}</p>
     <h4>Últimos 7 dias</h4>
     <div class="bars">${barras}</div>
     ${metaBarra()}
@@ -390,7 +390,7 @@ function htmlPerfil() {
     <h4>Documentos</h4>
     <div class="docs"><div>CNH${venc(d.cnh_validade)}</div><div>Seguro APP${venc(d.seguro_app_validade)}</div></div>
     <h4>Histórico de corridas</h4>
-    ${S.historico.length ? `<div class="list">${S.historico.map((h) => `<div class="row"><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${PAG[h.pagamento]}</small></span><em>${brl(h.preco)}</em></div>`).join('')}</div>` : '<p class="hint">Suas corridas aparecem aqui.</p>'}
+    ${S.historico.length ? `<div class="list">${S.historico.map((h) => `<div class="row"><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${PAG[h.pagamento]}${+h.gorjeta ? ` · +${brl(+h.gorjeta)} gorjeta` : ''}</small></span><em>${brl(h.preco)}</em></div>`).join('')}</div>` : '<p class="hint">Suas corridas aparecem aqui.</p>'}
     <a class="linkbtn" href="../termos/motorista.html" target="_blank" rel="noopener">Ver as cláusulas do motorista</a>
     <button class="ghostbtn" data-act="sair">Sair da conta</button>
     <button class="linkbtn" style="color:#C2412D" data-act="excluir-abrir">Excluir minha conta</button>`;
@@ -489,7 +489,13 @@ async function acao(a, d) {
     case 'voz': try { localStorage.setItem('rj-voz', voz() ? '0' : '1'); } catch (e) { /* sem armazenamento */ } if (voz()) falar('Voz ligada'); else try { window.speechSynthesis.cancel(); } catch (e) { /* sem voz */ } render(); break;
     case 'centralizar': S.seguir = true; if (S.nav) S.nav.zoomed = false; render(); break;
     case 'escuro': if (mp) mp.setEscuro(!lerModo()); else setModo(!lerModo()); render(); break;
-    case 'dispensar': S.dispensados.add(d.id); S.pedidos = S.pedidos.filter((c) => c.id !== d.id); render(); break;
+    case 'dispensar': {
+      S.dispensados.add(d.id);
+      const card = [...document.querySelectorAll('[data-act="dispensar"]')].find((x) => x.dataset.id === d.id)?.closest('.req2') || null;
+      const sai = () => { S.pedidos = S.pedidos.filter((c) => c.id !== d.id); if (!S.pedidos.length) pararChamada(); render(); };
+      if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) { card.classList.add('sai'); setTimeout(sai, 220); } else sai();
+      break;
+    }
     case 'aceitar': iniciarAudio(); pararChamada(); aceitar(d.id); break;
     case 'cheguei': await rpcCorrida('motorista_chegou'); break;
     case 'iniciar': iniciar(); break;
@@ -575,12 +581,25 @@ function avisarNovos(lista) {
     }
   }
 }
+/* Mantém a tela acesa enquanto o motorista está online (o celular não "dorme" e o toque de chamada funciona). */
+let travaTela = null;
+async function manterTela() {
+  try { if ('wakeLock' in navigator && !travaTela && !document.hidden) { travaTela = await navigator.wakeLock.request('screen'); travaTela.addEventListener('release', () => { travaTela = null; }); } } catch (e) { travaTela = null; }
+}
+function soltarTela() { try { if (travaTela) travaTela.release(); } catch (e) { /* ignora */ } travaTela = null; }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !S.online) return;
+  manterTela();
+  carregarPedidos(); // ao voltar para o app, confere na hora se chegou pedido
+});
 function assinarPedidos() {
   pararPedidos();
+  manterTela();
   canal = sb.channel('pedidos').on('postgres_changes', { event: '*', schema: 'public', table: 'corridas' }, () => carregarPedidos()).subscribe();
   poll = setInterval(carregarPedidos, 8000);
 }
 function pararPedidos() {
+  soltarTela();
   if (canal) { sb.removeChannel(canal); canal = null; }
   if (poll) { clearInterval(poll); poll = null; }
 }

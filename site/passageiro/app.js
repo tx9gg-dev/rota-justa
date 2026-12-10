@@ -1,6 +1,6 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, CIDADE_BASE, VERSAO_TERMOS, ESTILOS } from '../shared/config.js';
-import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
+import { msgAuth, msgAmigavel, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
 import { mostrarIntro } from '../shared/intro.js';
@@ -38,14 +38,14 @@ const S = {
   cidade: null, destino: null, orc: null, dividida: false, pay: lerPref().pay,
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
-  estrelas: 0, sos: false, historico: [], recibo: null, tok: 0,
+  estrelas: 0, gorjeta: 0, sos: false, historico: [], recibo: null, tok: 0,
 };
 const mp = criarMapa($('#map'), aoClicarMapa);
 let canal = null, canalMot = null, poll = null, iniciando = false, tFrota = null, chat = null;
 
 const tarifaDe = (cidade) => (cidade && S.tarifas[cidade]) || null;
 const primeiroNome = () => ((S.perfil && S.perfil.nome) || '').split(' ')[0] || '';
-const msgErro = (e) => (e && e.message) || 'Algo deu errado. Tente de novo.';
+const msgErro = (e) => msgAmigavel(e);
 
 /* ------------------------------------------------------------------ telas */
 const TELAS = {
@@ -336,13 +336,12 @@ function htmlCorrida() {
   const placa = m ? `<div class="placa-br"><i>BRASIL</i><b>${esc(m.placa)}</b></div>` : '';
   const motCard = m ? `<div class="mot-card">
       <div class="mot-av">${avatar(S.motPerfil, 64)}<span class="mot-nota">${ic('estrela', { tam: 13, cheio: true })} ${nota}</span></div>
-      <div class="mot-info"><b>${esc(nomeMot)}</b><span><i class="cor" style="background:${corCss(m.veiculo_cor)}"></i>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())}</span><small>${Number(m.total_corridas || 0)} corridas</small></div>
+      <div class="mot-info"><b>${esc(nomeMot)}${m.status === 'aprovado' ? `<i class="selo" title="Motorista verificado pela Rota Justa" aria-label="Motorista verificado">${ic('escudo', { tam: 15 })}</i>` : ''}</b><span><i class="cor" style="background:${corCss(m.veiculo_cor)}"></i>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())}</span><small>${Number(m.total_corridas || 0)} corridas</small></div>
       ${placa}</div>` : '';
 
   if (c.status === 'buscando') {
-    return `<div class="busca"><div class="radar"><i></i><i></i><i></i></div>
-      <h2>Chamando motoristas<span class="pontos"></span></h2>
-      <p>Avisando os motoristas mais perto de você.</p></div>
+    return `<div class="busca"><div class="estrada" aria-hidden="true"><span class="carrinho">${ic('carro', { tam: 30 })}</span></div>
+      <h2>Chamando motoristas<span class="pontos"></span></h2></div>
       ${chipBox()}
       <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
       ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
@@ -353,9 +352,9 @@ function htmlCorrida() {
   }
   if (c.status === 'finalizada') {
     return `<div class="fim"><div class="fim-ic ok">${ic('ok', { tam: 34 })}</div><h2>Chegou bem!</h2></div>${motCard}
-      <div class="price"><span>Pague a ${esc(nomeMot.split(' ')[0])} em ${pag}</span><strong>${brl(c.preco)}</strong><small>O mesmo valor combinado antes da corrida.</small></div>
-      <p class="hint" style="text-align:center">Como foi a viagem?</p>
+      <div class="price"><span>Pague a ${esc(nomeMot.split(' ')[0])} em ${pag}</span><strong>${brl(c.preco + S.gorjeta)}</strong>${S.gorjeta ? `<small>${brl(c.preco)} + ${brl(S.gorjeta)} de gorjeta</small>` : ''}</div>
       <div class="stars big">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}" aria-label="${n} estrelas">${ic('estrela', { tam: 34, cheio: S.estrelas >= n })}</button>`).join('')}</div>
+      <div class="gorj" role="group" aria-label="Gorjeta opcional"><span>Gorjeta</span>${[2, 5, 10].map((v) => `<button class="${S.gorjeta === v ? 'on' : ''}" data-act="gorjeta" data-v="${v}">R$ ${v}</button>`).join('')}</div>
       <button class="btn teal" data-act="concluir">Concluir</button>
       <button class="linkbtn" data-act="denunciar">Denunciar ou bloquear este motorista</button>`;
   }
@@ -630,7 +629,7 @@ function htmlAjustes() {
     <button class="ghostbtn" style="margin-top:0" data-act="fav-mapa">${ic('mapa')} Marcar no mapa</button>
     <div class="sec">Mapa e corrida</div>
     <div class="opc"><span>Tema escuro<small>App e mapa em cores escuras</small></span>${tg(escuro, 'p-escuro')}</div>
-    <div class="opc" style="display:block"><span>Estilo do mapa<small>Detalhado, colorido, limpo ou satélite</small></span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
+    <div class="opc" style="display:block"><span>Estilo do mapa</span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
     <div class="opc"><span>Nova tela de início (teste)<small>Início, corridas e conta. Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
     <div class="opc"><span>Texto grande<small>Aumenta as letras do aplicativo</small></span>${tg(lerFonte(), 'p-fonte')}</div>
     <div class="opc"><span>Vibração<small>Vibrar quando o motorista aceitar ou chegar</small></span>${tg(vibracaoLigada(), 'p-vibrar')}</div>
@@ -886,6 +885,7 @@ async function acao(a, d) {
     case 'sos': S.sos = true; render(); break;
     case 'sos-off': S.sos = false; render(); break;
     case 'estrela': S.estrelas = +d.v; render(); break;
+    case 'gorjeta': S.gorjeta = S.gorjeta === +d.v ? 0 : +d.v; render(); break;
     case 'concluir': concluir(); break;
     case 'fim': fimDaCorrida(); break;
 
@@ -950,7 +950,7 @@ async function chamar() {
     const { data: c, error: e2 } = await sb.from('corridas').select('*').eq('id', id).single();
     if (e2) throw e2;
     S.compartilhando = false;
-    S.corrida = c; S.estrelas = 0; S.sos = false; S.mot = null; S.motPerfil = null;
+    S.corrida = c; S.estrelas = 0; S.gorjeta = 0; S.sos = false; S.mot = null; S.motPerfil = null;
     if (Number(c.preco) !== Number(S.orc.precoFinal)) toast(`O preço final ficou ${brl(c.preco)} (calculado no servidor).`);
     await carregarParceiro();
     assinar();
@@ -972,6 +972,11 @@ async function cancelar() {
 
 async function concluir() {
   if (S.estrelas) await sb.rpc('avaliar_corrida', { p_id: S.corrida.id, p_nota: S.estrelas });
+  if (S.gorjeta) {
+    const { error } = await sb.rpc('dar_gorjeta', { p_id: S.corrida.id, p_valor: S.gorjeta });
+    if (error) toast(error.message && error.message.includes('dar_gorjeta') ? 'A gorjeta ainda não está ligada neste app.' : 'Não consegui registrar a gorjeta. Combine direto com o motorista.', 5000);
+    else toast(`Gorjeta de ${brl(S.gorjeta)} avisada ao motorista.`, 4000);
+  }
   fimDaCorrida();
 }
 function fimDaCorrida() {
@@ -991,7 +996,7 @@ async function carregarParceiro() {
   if (c.motorista_id) {
     const [{ data: p }, { data: m }] = await Promise.all([
       sb.from('profiles').select('nome,foto_url').eq('id', c.motorista_id).maybeSingle(),
-      sb.from('motoristas').select('veiculo_modelo,veiculo_cor,placa,nota_media,lat,lng').eq('id', c.motorista_id).maybeSingle(),
+      sb.from('motoristas').select('veiculo_modelo,veiculo_cor,placa,nota_media,lat,lng,status,total_corridas').eq('id', c.motorista_id).maybeSingle(),
     ]);
     S.motPerfil = p; S.mot = m;
     assinarMotorista(c.motorista_id);

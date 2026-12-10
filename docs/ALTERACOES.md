@@ -129,3 +129,15 @@ Conferido em PostgreSQL 16: todas as tabelas com RLS, nenhuma função aberta ao
 - Depois de cada corrida, o embarque volta a ficar vazio.
 - O app **não pede mais a localização do celular ao abrir**: só pede quando você toca em "Usar minha localização" (melhor para a privacidade e para a análise da Play Store).
 - Sem SQL novo (continua o `v11.sql` da v11.1). Testes: `smoke`, `hub-folha` (bloco I novo).
+
+## v12.0 (visual Rota Justa, selo, gorjeta, menos texto)
+- **Rodar no Supabase (nesta ordem, depois do v11):** `supabase/v12.sql` (coluna `gorjeta`, função `dar_gorjeta`, `meus_ganhos` com gorjetas). Não rodar o `schema.sql` de novo.
+- **Mapa "Rota Justa"** (novo estilo padrão, grátis, em cima do OpenFreeMap): fundo cinza-claro quente, ruas lavanda, casinhas bege, parques verdes, água azul-clara, textos azul-ardósia e lugares coloridos por tipo. Arquivo `site/shared/mapa-rota.js`. Os outros estilos continuam em Ajustes. **Não foi visto com os mapas de verdade** (o ambiente de teste não acessa o servidor de mapas): confira no celular e, se algo ficar estranho, as cores estão todas no topo do arquivo.
+- **Selo de motorista verificado** (escudo) ao lado do nome, para motorista aprovado pelo admin. Aparece para o passageiro e no perfil do próprio motorista.
+- **Gorjeta opcional** (R$ 2, 5 ou 10): o passageiro escolhe na tela final; o app não cobra nada, o passageiro paga ao motorista junto com a corrida. O motorista recebe aviso e vê "+ R$ x gorjeta" no histórico e o total de gorjetas da semana nos ganhos (fora do total das corridas).
+- **Mensagens de erro amigáveis** (`msgAmigavel`): sem conexão, sessão acabou, sem permissão, demorou, dado repetido, app atualizando.
+- **Menos texto na tela**: removidos avisos e explicações da tela final, dos ganhos, da tela de espera e dos Ajustes.
+- **Animações suaves**: carrinho andando na tela de espera do passageiro, pedido novo do motorista que entra deslizando e sai ao recusar, botões que respondem ao toque. Tudo respeita "reduzir movimento" do celular.
+- **Motorista mais ágil**: botão "Recusar" (o pedido continua para os outros motoristas, que já recebem ao mesmo tempo); tela fica acesa enquanto está online; ao voltar para o app confere pedidos na hora; aviso no celular de corrida nova vibra forte e fica na tela até tocar (precisa dos Avisos ativados em Ajustes do motorista).
+- Testes: smoke (selo e gorjeta), unit-erros, unit-mapa-rota, `tests/v12.sql` na seguranca.sh.
+- Não testado: celular real, Supabase de verdade, mapa com os mapas reais, push no Android.

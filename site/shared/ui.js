@@ -71,5 +71,25 @@ export function msgAuth(e, fase = 'cadastro') {
   if (/email.*not.*confirmed|not confirmed/.test(m)) return 'Falta confirmar o e-mail. Abra o link que enviamos para a sua caixa de entrada.';
   if (/invalid login|invalid_credentials/.test(m) || c === 'invalid_credentials') return 'CPF/e-mail ou senha incorretos.';
   if (/failed to fetch|network/.test(m)) return 'Sem conexão com o servidor. Confira a internet.';
-  return 'Não foi possível ' + (fase === 'cadastro' ? 'criar a conta' : 'entrar') + ': ' + ((e && e.message) || 'erro desconhecido');
+  return msgAmigavel(e, 'Não foi possível ' + (fase === 'cadastro' ? 'criar a conta' : 'entrar') + ' agora. Tente de novo.');
+}
+
+/**
+ * Transforma qualquer erro (rede, sessão, banco) numa frase curta e simples. Frases que o próprio banco escreve para a pessoa
+ * ("Você já tem uma corrida em andamento") passam como estão; texto técnico nunca aparece na tela.
+ */
+export function msgAmigavel(e, padrao = 'Algo deu errado. Tente de novo.') {
+  const m = String((e && (e.message || e.msg || e.error_description)) || (typeof e === 'string' ? e : '')).trim();
+  const c = String((e && (e.code || e.error_code || e.status)) || '');
+  if (m) { try { console.warn('[erro]', m, c); } catch (x) { /* ignora */ } }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'Sem internet agora. Confira a conexão e tente de novo.';
+  if (/failed to fetch|networkerror|load failed|network request|fetch failed|err_internet|offline/i.test(m)) return 'Sem conexão agora. Confira a internet e tente de novo.';
+  if (/jwt|token.*(expired|invalid)|not authenticated|session.*(missing|expired)|refresh_token/i.test(m) || c === '401') return 'Sua sessão acabou. Entre de novo para continuar.';
+  if (/timeout|timed out|aborted|statement timeout/i.test(m) || c === '57014' || c === '504') return 'Demorou mais que o normal. Tente de novo.';
+  if (/permission denied|row-level security|violates row|policy|insufficient/i.test(m) || c === '42501' || c === '403') return 'Isso não está disponível para você agora.';
+  if (/duplicate key|already exists|unique/i.test(m) || c === '23505') return 'Esse dado já está cadastrado.';
+  if (/does not exist|schema cache|pgrst|could not find|undefined function|syntax error|violates|constraint|column|relation|function public\./i.test(m) || /^5\d\d$/.test(c)) return 'O app está se atualizando. Tente de novo em instantes.';
+  // frase escrita em português para a pessoa (começa com maiúscula, tem espaços, sem cara de código)
+  if (m && m.length <= 160 && /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(m) && /\s/.test(m) && !/[{}<>_]|::|\bat\b.*\(|error:/i.test(m)) return m;
+  return padrao;
 }

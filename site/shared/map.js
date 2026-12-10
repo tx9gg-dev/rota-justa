@@ -1,9 +1,10 @@
 import { lerModo, setModo } from './tema.js';
 import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER, ESTILOS } from './config.js';
 import { clarearEscuro } from './mapa-escuro.js';
+import { pintarRota } from './mapa-rota.js';
 import { ic } from './icones.js';
 
-export const lerEstilo = () => { try { const v = localStorage.getItem('rj-estilo'); return ESTILOS[v] ? v : 'detalhado'; } catch (e) { return 'detalhado'; } };
+export const lerEstilo = () => { try { const v = localStorage.getItem('rj-estilo'); return ESTILOS[v] ? v : 'rota'; } catch (e) { return 'rota'; } };
 
 const L = window.L;
 
@@ -63,7 +64,7 @@ export function criarMapa(el, onClick) {
     const trocar = () => { try { m.removeLayer(base); } catch (e) {} };
     if (g) {
       // as cores do mapa escuro entram quando o estilo carrega e de novo no primeiro quadro desenhado (garante nos celulares lentos)
-      const aplicar = () => { if (escuro) clarearEscuro(g); };
+      const aplicar = () => { if (escuro) clarearEscuro(g); else if (ESTILOS[chaveEst].tema === 'rota') pintarRota(g); };
       g.on('style.load', () => { aplicar(); g.once('idle', aplicar); });
       if (g.isStyleLoaded()) aplicar(); else g.once('idle', aplicar);
     }
@@ -82,7 +83,7 @@ export function criarMapa(el, onClick) {
     } else {
       base.setUrl(TILE_URL);
       const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
-      if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } } else criarGl();
+      if (g) { try { g.setStyle(estilo(), { diff: false }); } catch (e) { /* fica o mapa de imagens */ } } else criarGl();
     }
   };
   // Botão claro/escuro (lembra a escolha neste aparelho)
@@ -92,7 +93,7 @@ export function criarMapa(el, onClick) {
     if (botao) { botao.innerHTML = ic(escuro ? 'sol' : 'lua'); botao.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); }
     marcar();
     const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
-    if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }   // 'style.load' reaplica o clareamento
+    if (g) { try { g.setStyle(estilo(), { diff: false }); } catch (e) { /* fica o mapa de imagens */ } }   // 'style.load' reaplica o clareamento
   };
   const Botao = L.Control.extend({
     onAdd() {

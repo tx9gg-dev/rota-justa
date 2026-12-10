@@ -476,3 +476,27 @@ button .i,a .i{pointer-events:none}
 /* v11.1: embarque vazio até a pessoa escolher */
 .emb.vazio b{color:var(--muted);font-weight:600}
 .emb.vazio .dot{background:transparent;border:2px solid var(--coral);box-shadow:none}
+
+/* v11.3: selo de motorista verificado e gorjeta */
+.selo{display:inline-flex;vertical-align:-2px;margin-left:5px;color:var(--teal)}
+.selo svg{display:block}
+.gorj{display:flex;align-items:center;gap:8px;margin:2px 0 14px}
+.gorj span{flex:1;font-weight:700;font-size:14px;color:var(--muted)}
+.gorj button{min-width:62px;padding:10px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);font-weight:800;font-size:14px;transition:transform .15s,background .15s,border-color .15s,color .15s}
+.gorj button.on{background:var(--coral);border-color:var(--coral);color:#fff;transform:scale(1.05)}
+
+/* v12: carrinho na espera, recusar com animação, transições suaves */
+.estrada{position:relative;height:64px;margin:6px 0 4px;overflow:hidden;border-radius:16px;background:var(--mint)}
+.estrada:before{content:"";position:absolute;left:0;right:0;top:44px;height:3px;background:repeating-linear-gradient(90deg,var(--teal) 0 18px,transparent 18px 36px);opacity:.35;animation:faixa 1.2s linear infinite}
+.carrinho{position:absolute;top:8px;left:-40px;color:var(--coral);animation:passa 3.2s ease-in-out infinite}
+.carrinho svg{display:block;filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))}
+@keyframes passa{0%{left:-40px}100%{left:100%}}
+@keyframes faixa{to{background-position:-36px 0}}
+.req2{animation:entra .28s ease both;transition:transform .22s ease,opacity .22s ease}
+.req2.sai{transform:translateX(70px);opacity:0}
+@keyframes entra{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.gorj button:active,.btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){
+  .carrinho{animation:none;left:calc(50% - 15px)}.estrada:before{animation:none}
+  .req2{animation:none;transition:none}
+}

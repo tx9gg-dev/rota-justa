@@ -12,6 +12,9 @@ self.addEventListener('push', (e) => {
     icon: '/icons/icon-192.png',
     badge: '/icons/favicon-64.png',
     data: { url: d.url || '/' },
+    // Pedido novo para o motorista: vibra forte e fica na tela até ele tocar.
+    vibrate: d.tag === 'nova-corrida' ? [500, 200, 500, 200, 500, 200, 500] : [200, 100, 200],
+    requireInteraction: d.tag === 'nova-corrida',
   }));
 });
 

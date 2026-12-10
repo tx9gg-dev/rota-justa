@@ -11,6 +11,7 @@ export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 export const MAP_STYLE_ESCURO = 'https://tiles.openfreemap.org/styles/dark';
 // Estilos de mapa que o passageiro/motorista pode escolher em Ajustes (todos grátis, sem chave).
 export const ESTILOS = {
+  rota: { nome: 'Rota Justa', url: 'https://tiles.openfreemap.org/styles/liberty', tema: 'rota' },
   detalhado: { nome: 'Detalhado', url: 'https://tiles.openfreemap.org/styles/liberty' },
   colorido: { nome: 'Colorido', url: 'https://tiles.openfreemap.org/styles/bright' },
   limpo: { nome: 'Limpo', url: 'https://tiles.openfreemap.org/styles/positron' },
