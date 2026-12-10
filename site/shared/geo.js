@@ -193,6 +193,16 @@ export async function buscarLugares(q, { perto = CENTER } = {}) {
  * Junta a base do IBGE com o OpenStreetMap. Casa com o número exato no OpenStreetMap (mapeada por gente) vem primeiro;
  * depois a base do IBGE (casa exata, depois estimada); depois o resto, do mais perto para o mais longe.
  */
+const PALAVRAS_FRACAS = new Set(['rua', 'r', 'avenida', 'av', 'travessa', 'tv', 'alameda', 'al', 'praca', 'pc', 'rodovia', 'rod', 'estrada', 'est', 'beco', 'viela', 'da', 'de', 'do', 'das', 'dos', 'e']);
+/** De 0 a 1: quantas palavras que a pessoa digitou aparecem no nome do resultado ("ramiro silva rocha" casa 100% com "Rua Ramiro da Silva Rocha"). */
+function relevancia(r, q) {
+  const pal = norm(q).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !/^\d+$/.test(w) && !PALAVRAS_FRACAS.has(w));
+  if (!pal.length) return 1;
+  const alvo = norm(`${r.nome || ''} ${r.sub || ''}`).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  return pal.filter((w) => alvo.some((a) => a === w || a.startsWith(w))).length / pal.length;
+}
+const faixa = (rel) => (rel >= 0.999 ? 0 : rel >= 0.5 ? 1 : 2);
+
 function juntar(daBase, osm, q, perto = null) {
   const temNumero = /\b\d{1,5}\b/.test(q);
   const lista = [...daBase, ...osm].filter((r) => r.nome && Number.isFinite(r.lat) && Number.isFinite(r.lng));
@@ -204,10 +214,13 @@ function juntar(daBase, osm, q, perto = null) {
     if (!ja) { vistos.push(r); unicos.push(r); }
   }
   const grupo = (r) => peso(r, temNumero);
-  const ord = unicos.sort((a, b) => grupo(a) - grupo(b) || (perto ? hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng]) : 0));
+  // Primeiro o que casa com o que foi digitado (nome da rua), depois o tipo de resultado, e só então o mais perto.
+  const rel = new Map(unicos.map((r) => [r, faixa(relevancia(r, q))]));
+  const forte = (r) => (grupo(r) <= 2 ? 0 : 1);
+  const ord = unicos.sort((a, b) => forte(a) - forte(b) || rel.get(a) - rel.get(b) || grupo(a) - grupo(b) || (perto ? hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng]) : 0));
   // Digitou rua + número e achei esse endereço: mostra só ele (nada de outras ruas, escolas e lugares parecidos).
   // Casa exata primeiro; se não há exata, só as aproximadas.
-  const fortes = ord.filter((r) => grupo(r) <= 2);
+  const fortes = ord.filter((r) => grupo(r) <= 2 && (rel.get(r) < 2));
   if (temNumero && fortes.length) {
     const exatas = fortes.filter((r) => grupo(r) <= 1);
     return (exatas.length ? exatas : fortes).slice(0, 3);

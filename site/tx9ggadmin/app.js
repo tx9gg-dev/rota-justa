@@ -126,6 +126,7 @@ function viewTarifas() {
 
 
 // ---------- Endereços do IBGE (achar a casa pelo número) ----------
+const SEM_ADMIN = 'O banco não reconheceu este login como administrador agora. Saia e entre de novo no painel. Se continuar, a exigência do código no celular (MFA) pode estar ligada sem este login ter confirmado o código.';
 function cidadesEnd() {
   const l = S.tarifas.map((t) => ({ cidade: t.cidade, lat: +t.lat, lng: +t.lng }));
   if (!l.some((c) => c.cidade === CIDADE_BASE)) l.unshift({ cidade: CIDADE_BASE, lat: CENTER[0], lng: CENTER[1] });
@@ -143,11 +144,11 @@ function viewEnderecos() {
     <div id="end-msg" class="hint" style="margin-top:10px">${esc(S.endMsg)}</div></div>
   <div class="card"><b>Já importado</b>
     <table class="tbl"><tr><th>Cidade</th><th>Endereços</th></tr>
-    ${cidadesEnd().map((c) => `<tr><td>${esc(c.cidade)}</td><td>${tot(c.cidade) === null ? '…' : tot(c.cidade) || '<span style="color:var(--muted)">nada ainda</span>'}</td></tr>`).join('')}</table></div>`;
+    ${[...cidadesEnd().map((c) => c.cidade), ...(cont || []).map((x) => x.cidade).filter((n) => !cidadesEnd().some((c) => c.cidade === n))].map((nome) => `<tr><td>${esc(nome)}</td><td>${tot(nome) === null ? '…' : tot(nome) ? tot(nome).toLocaleString('pt-BR') : '<span style="color:var(--muted)">nada ainda</span>'}</td></tr>`).join('')}</table></div>`;
 }
 async function carregarContagemEnd() {
   const { data, error } = await sb.rpc('admin_contar_enderecos');
-  if (error) { S.endMsg = error.message.includes('admin_contar') ? 'Falta rodar o v8.sql e o v9.sql no Supabase.' : 'Erro: ' + error.message; S.endCont = []; }
+  if (error) { S.endMsg = error.message.includes('admin_contar') ? 'Falta rodar o v8.sql e o v9.sql no Supabase.' : /Somente administrador/.test(error.message) ? SEM_ADMIN : 'Erro: ' + error.message; S.endCont = []; }
   else S.endCont = (data || []).map((x) => ({ cidade: x.cidade, total: Number(x.total) }));
 }
 async function importarEnderecos() {
@@ -171,7 +172,7 @@ async function importarEnderecos() {
     msg(`Pronto! ${feitos.toLocaleString('pt-BR')} endereços de ${cidade} foram guardados. Já pode testar no app.`);
   } catch (e) {
     if (e.colunas) msg('O arquivo tem um formato que eu não conheço. Me mande esta lista de colunas: ' + e.colunas.join(' | '));
-    else msg(String(e.message || e).includes('admin_importar') ? 'Falta rodar o v8.sql e o v9.sql no Supabase.' : 'Erro: ' + (e.message || e));
+    else msg(String(e.message || e).includes('admin_importar') ? 'Falta rodar o v8.sql e o v9.sql no Supabase.' : /Somente administrador/.test(String(e.message || e)) ? SEM_ADMIN : 'Erro: ' + (e.message || e));
   } finally { S.endBusy = false; desenhar(); }
 }
 
@@ -327,7 +328,7 @@ ouvir(app, async (act, ds, el, ev) => {
     desenhar();
   } else if (act === 'tab') {
     S.tab = ds.t; desenhar();
-    if (ds.t === 'enderecos' && !S.endCont) { await carregarContagemEnd(); desenhar(); }
+    if (ds.t === 'enderecos') { await carregarContagemEnd(); desenhar(); }
   } else if (act === 'end-importar') { importarEnderecos(); }
   else if (act === 'filtro') { S.filtro = ds.f; desenhar(); }
   else if (act === 'atualizar') { await carregar(); desenhar(); toast('Atualizado.'); }
