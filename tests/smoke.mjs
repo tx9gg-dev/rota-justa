@@ -261,6 +261,25 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   console.log('ok 10: motorista navega dentro do app');
 }
 
+// 11. passageiro: selo de motorista verificado e gorjeta opcional
+{
+  const { p, erros } = await pagina({ mockCorrida: 'aceita', mockMot: 'aprovado' });
+  await p.route('**/router.project-osrm.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [] }) }));
+  await p.goto(base + '/');
+  await p.waitForSelector('.mot-card .selo');
+  const q = await pagina({ mockCorrida: 'finalizada', mockMot: 'aprovado' });
+  await q.p.goto(base + '/');
+  await q.p.waitForSelector('.gorj');
+  assert.match(await texto(q.p, '.price'), /13,80/);
+  await q.p.click('.gorj [data-v="5"]');
+  assert.match(await texto(q.p, '.price'), /18,80.*gorjeta/s);
+  await q.p.click('[data-act=concluir]');
+  await q.p.waitForFunction(() => (window.__rpc || []).some((r) => r.nome === 'dar_gorjeta' && r.args.p_valor === 5));
+  assert.deepEqual(erros, []);
+  assert.deepEqual(q.erros, []);
+  console.log('ok 11: selo verificado e gorjeta');
+}
+
 await b.close();
 srv.close();
 rmSync(tmp, { recursive: true, force: true });
