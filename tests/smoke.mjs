@@ -105,7 +105,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   await p.click('[data-act=gps]'); await p.waitForSelector('#bChamar');
   const conf = await texto(p, '#sheet');
   assert.match(conf, /km além do raio/);
-  assert.ok(await p.locator('a[href*="google.com/maps/dir"]').count(), 'link para o Google Maps');
+  assert.equal(await p.locator('a[href*="google.com/maps"]').count(), 0, 'sem links para o Google Maps na tela de confirmação');
   await p.click('#bChamar');
   await p.waitForSelector('text=Chamando motoristas');
   const rpc = await p.evaluate(() => window.__rpc.find((r) => r.nome === 'criar_corrida').args);
@@ -171,15 +171,17 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
       constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
       resume() {}
       createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }; }
+      createBiquadFilter() { return { frequency: {}, connect() {} }; }
       createOscillator() { return { frequency: {}, connect() {}, start() { window.__osc++; }, stop() {} }; }
     };
   });
   await p.goto(base + '/motorista/');
   await p.waitForSelector('[data-act=dispensar]');
   await p.click('body'); // um toque libera o áudio
-  await p.waitForFunction(() => window.__osc >= 4, null, { timeout: 5000 });
+  await p.waitForFunction(() => window.__osc >= 3, null, { timeout: 5000 });
   assert.match(await texto(p, '#sheet'), /Rua Longe/);
   await p.click('[data-act=dispensar]');
+  await p.waitForTimeout(600);
   const antes = await p.evaluate(() => window.__osc);
   await p.waitForTimeout(3500);
   assert.equal(await p.evaluate(() => window.__osc), antes, 'o toque deveria parar depois de dispensar');
@@ -195,6 +197,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
       constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
       resume() {}
       createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }; }
+      createBiquadFilter() { return { frequency: {}, connect() {} }; }
       createOscillator() { return { frequency: {}, connect() {}, start() { window.__osc++; }, stop() {} }; }
     };
   });
@@ -289,6 +292,22 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   assert.deepEqual(erros, []);
   assert.deepEqual(q.erros, []);
   console.log('ok 11: selo verificado e gorjeta');
+}
+
+// 12. cancelar corrida: caixa de confirmação do próprio app (nada de janela do navegador)
+{
+  const { p, erros } = await pagina({ mockCorrida: 'buscando', mockMot: 'aprovado' });
+  let nativo = 0; p.on('dialog', (d) => { nativo++; d.dismiss(); });
+  await p.goto(base + '/');
+  await p.waitForSelector('[data-act=cancelar]');
+  await p.click('[data-act=cancelar]');
+  await p.waitForSelector('.dlg .dlg-s');
+  assert.match(await texto(p, '.dlg'), /Cancelar a corrida/);
+  await p.click('.dlg-s');
+  await p.waitForFunction(() => (window.__rpc || []).some((r) => r.nome === 'cancelar_corrida'));
+  assert.equal(nativo, 0, 'não pode abrir janela do navegador');
+  assert.deepEqual(erros, []);
+  console.log('ok 12: cancelar com caixa do app');
 }
 
 await b.close();

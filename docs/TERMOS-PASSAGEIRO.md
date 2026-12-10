@@ -6,7 +6,7 @@
 
 ## 1. Quem somos
 
-O aplicativo Rota Justa é operado por **[RAZÃO SOCIAL], CNPJ [Nº]**. Ele aproxima você de motoristas parceiros. **Quem faz o transporte é o motorista.**
+O aplicativo Rush Corridas é operado por **[RAZÃO SOCIAL], CNPJ [Nº]**. Ele aproxima você de motoristas parceiros. **Quem faz o transporte é o motorista.**
 
 ## 2. Cadastro
 

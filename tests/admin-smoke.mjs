@@ -49,7 +49,9 @@ const base = `http://localhost:${srv.address().port}`;
 const b = await chromium.launch();
 async function abrir(role) {
   const ctx = await b.newContext({ viewport: { width: 420, height: 900 } }); const p = await ctx.newPage();
-  const erros = []; p.on('pageerror', (e) => erros.push(e.message)); p.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('novasenha1') : d.accept()));
+  const erros = []; p.on('pageerror', (e) => erros.push(e.message)); await p.addInitScript(() => { // confirma sozinho as caixas do app (e digita a senha nova quando há campo)
+    new MutationObserver(() => { const f = document.querySelector('.dlg-fundo.on'); if (!f) return; const c = f.querySelector('#dlgCampo'); if (c) { c.value = 'novasenha1'; } f.querySelector('.dlg-s').click(); }).observe(document, { childList: true, subtree: true, attributes: true });
+  });
   await p.addInitScript((r) => localStorage.setItem('role', r), role);
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
   await p.goto(base + '/tx9ggadmin/'); await p.waitForTimeout(400); return { p, erros };

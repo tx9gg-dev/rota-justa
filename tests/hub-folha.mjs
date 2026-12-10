@@ -75,20 +75,16 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   await p.click('[data-act=hub-aba][data-v=conta]');
   await p.waitForSelector('.hub-conta');
   await p.screenshot({ path: '/tmp/hub-3-conta.png' });
-  // desligar a tela nova volta para a tela antiga (teste reversível)
-  await p.click('[data-act=p-hub]');
-  await p.waitForSelector('[data-act=trocar-origem]');
-  assert.equal(await p.locator('.hub-tabs').count(), 0);
-  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('rj-pref')).hub), false);
-  assert.equal(await p.locator('[data-act=inicio]').count(), 0, 'sem botão Início quando o teste está desligado');
+  assert.equal(await p.locator('[data-act=p-hub]').count(), 0, 'não há mais opção de voltar à tela antiga');
   assert.deepEqual(erros, []);
-  console.log('ok A: tela de início (hub), pedir de novo, corridas, conta e desligar o teste');
+  console.log('ok A: tela de início (hub), pedir de novo, corridas e conta');
 }
 
 // B. painel arrastável: segurar a barrinha e puxar para baixo esconde (mais mapa); puxar para cima abre
 {
   const { p, erros } = await pagina({ mockHist: 'sim', 'rj-pref': JSON.stringify({ hub: false }) });
   await p.goto(base + '/');
+  await p.waitForSelector('[data-act=pedir]'); await p.click('[data-act=pedir]');
   await p.waitForSelector('[data-act=trocar-origem]');
   assert.equal(await ty(p), 0);
   const r = await p.locator('#sheet').boundingBox();
@@ -175,22 +171,19 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   console.log('ok E: motorista com cartão de pedido e botões grandes');
 }
 
-// F. texto grande e vibração em Ajustes
+// F. Ajustes enxutos: sem tela antiga, texto grande e pagamento padrão; vibração continua
 {
-  const { p, erros } = await pagina({ 'rj-pref': JSON.stringify({ hub: false }) });
+  const { p, erros } = await pagina();
   await p.goto(base + '/');
-  await p.waitForSelector('[data-act=trocar-origem]');
-  const antes = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#sheet')).zoom || 1));
-  await p.click('[data-act=ajustes]'); await p.waitForSelector('[data-act=p-fonte]');
-  await p.click('[data-act=p-fonte]');
-  assert.equal(await p.evaluate(() => document.documentElement.dataset.fonte), 'grande');
-  const depois = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#sheet')).zoom || 1));
-  assert.ok(depois > antes, 'texto maior: ' + antes + ' -> ' + depois);
+  await p.waitForSelector('[data-act=hub-aba][data-v=conta]'); await p.click('[data-act=hub-aba][data-v=conta]');
+  await p.click('[data-act=ajustes]'); await p.waitForSelector('[data-act=p-vibrar]');
+  for (const sel of ['p-fonte', 'p-hub', 'p-pay']) assert.equal(await p.locator(`[data-act=${sel}]`).count(), 0, sel + ' foi retirado');
+  const estilos = await p.locator('[data-act=p-estilo]').allTextContents();
+  assert.deepEqual(estilos, ['Rush', 'Detalhado', 'Satélite']);
   await p.click('[data-act=p-vibrar]');
   assert.equal(await p.evaluate(() => localStorage.getItem('rj-vibrar')), '0');
-  await p.reload(); assert.equal(await p.evaluate(() => document.documentElement.dataset.fonte), 'grande', 'lembra a escolha');
   assert.deepEqual(erros, []);
-  console.log('ok F: texto grande e vibração');
+  console.log('ok F: ajustes enxutos e vibração');
 }
 
 // G. casa por número: base do IBGE devolve posição aproximada, o app avisa e abre o ajuste no mapa
@@ -256,4 +249,17 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   assert.deepEqual(erros, []);
   console.log('ok I: embarque começa vazio e você escolhe (favorito, endereço, mapa ou minha localização)');
 }
+
+// J. entrada com a marca Rush em destaque
+{
+  const { p, erros } = await pagina({ mockSessao: 'nao' });
+  await p.goto(base + '/');
+  await p.waitForSelector('.marca-g');
+  assert.match(await texto(p, '.marca-g'), /RUSH\s*CORRIDAS/);
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: '/tmp/entrada-marca.png' });
+  assert.deepEqual(erros, []);
+  console.log('ok J: entrada com a marca em destaque');
+}
+
 await b.close(); srv.close();

@@ -15,20 +15,20 @@ assert.equal(formatCpf('52998224725'), '529.982.247-25');
 const jandaia = { lat: -23.6, lng: -51.6458 };
 const mar = TARIFAS_PADRAO['Maringá'];
 const centro = calcularPreco({ origem: jandaia, destino: { lat: mar.lat, lng: mar.lng }, tarifa: mar });
-assert.equal(centro.preco, 76);
+assert.equal(centro.preco, 80);
 assert.equal(centro.detalhe.km_extra, 0);
 
 const perto = calcularPreco({ origem: jandaia, destino: { lat: -23.43, lng: -51.95 }, tarifa: mar });
-assert.equal(perto.preco, 76); // dentro do raio de 8 km
+assert.equal(perto.preco, 80); // dentro do raio de 8 km
 
 const longe = calcularPreco({ origem: jandaia, destino: { lat: -23.50, lng: -51.95 }, tarifa: mar });
-assert.ok(longe.preco > 76, 'rua longe do centro deve custar mais');
+assert.ok(longe.preco > 80, 'rua longe do centro deve custar mais');
 assert.ok(longe.detalhe.km_extra > 0);
 console.log('Maringá centro', centro.preco, '| rua perto', perto.preco, '| rua longe', longe.preco, `(${longe.detalhe.km_extra} km extras)`);
 
 // Carro dividido: -35%, só quando permitido
 const div = calcularPreco({ origem: jandaia, destino: { lat: mar.lat, lng: mar.lng }, tarifa: mar, dividida: true });
-assert.equal(div.precoFinal, Math.round(76 * 0.65));
+assert.equal(div.precoFinal, Math.round(80 * 0.65));
 assert.equal(div.podeDividir, true);
 
 // Corrida curta na cidade: não divide, mínimo R$ 12
@@ -41,8 +41,8 @@ const rua = calcularPreco({ origem: { lat: -23.6030, lng: -51.6500 }, destino: {
 assert.ok(rua.km < 2 && rua.preco === 12, 'corrida curta: ' + rua.preco);
 assert.equal(calcularPreco({ origem: { lat: -23.6030, lng: -51.6500 }, destino: { lat: -23.5990, lng: -51.6420 }, ajustePct: 15 }).preco, 13.8);
 assert.equal(calcularPreco({ origem: { lat: -23.6030, lng: -51.6500 }, destino: { lat: -23.5990, lng: -51.6420 }, ajustePct: -5 }).preco, 11.4);
-// o ajuste vale também nas cidades vizinhas (Maringá centro, +10%: 76 -> 84)
-assert.equal(calcularPreco({ origem: jandaia, destino: { lat: mar.lat, lng: mar.lng }, tarifa: mar, ajustePct: 10 }).preco, 84);
+// o ajuste vale também nas cidades vizinhas (Maringá centro, +10%: 80 -> 88)
+assert.equal(calcularPreco({ origem: jandaia, destino: { lat: mar.lat, lng: mar.lng }, tarifa: mar, ajustePct: 10 }).preco, 88);
 // 3,5 km de estrada: perto de R$ 15
 const media = calcularPreco({ origem: { lat: -23.60, lng: -51.65 }, destino: { lat: -23.575, lng: -51.65 } });
 // acima de 1,5 km cobra pouco a mais (R$ 2,50 por km), com centavos

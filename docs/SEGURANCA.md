@@ -1,4 +1,4 @@
-# Segurança do Rota Justa: o que está feito e o que VOCÊ precisa ligar
+# Segurança do Rush Corridas: o que está feito e o que VOCÊ precisa ligar
 
 Segurança de verdade não é esconder o endereço. Qualquer código que roda no navegador (HTML e JavaScript) pode ser lido por quem abrir o F12, e isso não tem como impedir. Por isso o painel fica em `/tx9ggadmin/` só para não aparecer nas buscas e não ser chutado por robôs. **A proteção real está em três camadas**: o banco (quem pode ler e mudar o quê), o login do admin (senha mais código no celular) e a Cloudflare na frente (que pode esconder o painel até do F12).
 

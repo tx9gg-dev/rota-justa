@@ -1,4 +1,4 @@
-# Rota Justa
+# Rush Corridas
 
 ## Atualização v2 (login por CPF, ajustes, nova tela do passageiro)
 
@@ -109,7 +109,7 @@ Quando o site estiver estável, ele vira app com **Capacitor** (empacota o mesmo
 - [ ] Trocar a **busca de endereço e rotas** (Nominatim, Photon, OSRM públicos) por um serviço pago, chamado por uma Edge Function do Supabase. Os públicos limitam o uso.
 - [ ] Seguir **todo** o `docs/SEGURANCA.md` (desligar signup aberto, código do admin, Cloudflare Access no painel, 2º fator nas contas).
 - [ ] Ligar a **confirmação de e-mail** e configurar um remetente de e-mail próprio no Supabase.
-- [ ] Conferir o nome **Rota Justa** no **INPI** (busca de marcas, classes de transporte e tecnologia), no **registro.br** (domínio) e nas lojas de aplicativos. Só assim você sabe se está livre.
+- [ ] Conferir o nome **Rush Corridas** no **INPI** (busca de marcas, classes de transporte e tecnologia), no **registro.br** (domínio) e nas lojas de aplicativos. Só assim você sabe se está livre.
 - [ ] Escolher e documentar o **modelo de receita** (cláusula 8 do motorista).
 - [ ] Teste real com 3 ou 4 dos seus motoristas, com celulares diferentes.
 

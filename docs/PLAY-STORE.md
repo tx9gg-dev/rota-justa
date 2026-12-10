@@ -1,4 +1,4 @@
-# Publicar o Rota Justa na Google Play
+# Publicar o Rush Corridas na Google Play
 
 O app é um site instalável (PWA). Para a Play Store ele vira um app Android do tipo **TWA** (Trusted Web Activity): uma "casca" que abre o seu site em tela cheia, sem barra de endereço. Você não precisa reescrever nada.
 
@@ -24,7 +24,7 @@ São **dois apps** na loja: **Passageiro** (`/`) e **Motorista** (`/motorista/`)
 1. **Conta de desenvolvedor:** play.google.com/console, "criar conta", escolha **pessoal** (ou organização, se tiver CNPJ), pague, verifique identidade e o aparelho.
 2. **Gerar o app Android** de cada um (Passageiro e Motorista), o jeito mais fácil sem instalar nada:
    - Abra **pwabuilder.com**, cole o endereço do site (`https://SEUSITE/` e depois `https://SEUSITE/motorista/`), clique em "Package for stores" > **Android**.
-   - Nome do pacote sugerido: `br.com.SEUSITE.rotajusta` e `br.com.SEUSITE.rotajusta.motorista`. **Guarde para sempre** o arquivo de assinatura (keystore) e a senha que ele gerar.
+   - Nome do pacote sugerido: `br.com.SEUSITE.rush` e `br.com.SEUSITE.rush.motorista`. **Guarde para sempre** o arquivo de assinatura (keystore) e a senha que ele gerar.
    - Baixe o arquivo **.aab** (é o formato que a Play aceita).
    - Se preferir o Bubblewrap, já deixei `extras/play-store/twa-manifest.passageiro.modelo.json` e `twa-manifest.motorista.modelo.json` (troque SEU-DOMINIO e o pacote). A localização do celular já vem ligada no app.
    - Alternativa para quem prefere terminal: Bubblewrap (`npm i -g @bubblewrap/cli`, `bubblewrap init --manifest https://SEUSITE/manifest.webmanifest`, `bubblewrap build`). [Guia oficial](https://developer.chrome.com/docs/android/trusted-web-activity/quick-start)
