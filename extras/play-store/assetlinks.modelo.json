@@ -1,0 +1,18 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.SEUSITE.rotajusta",
+      "sha256_cert_fingerprints": ["COLE_AQUI_O_SHA-256_DO_PLAY_CONSOLE"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.SEUSITE.rotajusta.motorista",
+      "sha256_cert_fingerprints": ["COLE_AQUI_O_SHA-256_DO_PLAY_CONSOLE_DO_APP_MOTORISTA"]
+    }
+  }
+]

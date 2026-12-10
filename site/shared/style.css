@@ -435,3 +435,40 @@ body{font-family:"SF Pro Display","Inter",system-ui,-apple-system,"Segoe UI",Rob
 .campo.ro+.campo.ro{border-top:1px solid var(--line)}
 .campo.ro small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--muted)}
 .campo.ro b{display:block;font-size:15.5px;margin-top:2px;color:var(--ink)}
+
+/* ===== v11: ícones próprios (SVG) no lugar dos emojis ===== */
+.i{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.22em}
+.i.cheio{fill:currentColor}
+button .i,a .i{pointer-events:none}
+.sino,.gear{display:grid;place-items:center;color:var(--tx)}
+.sino .i,.gear .i{width:19px;height:19px}
+.acoes3 button i{display:grid;place-items:center;height:24px}
+.acoes3 button i .i{width:22px;height:22px}
+.hub-tabs button i{display:grid;place-items:center;filter:none;opacity:1;color:var(--muted)}
+.hub-tabs button.on i{color:var(--teal)}
+.hub-tabs button.on{color:var(--tx)}
+.hub .mrow .ic{display:grid;place-items:center;font-size:inherit;width:34px;height:34px;border-radius:11px;background:var(--mint);color:var(--teal)}
+.hub .mrow .ic .i{width:19px;height:19px}
+.hub .mrow.sair .ic{color:#B4422F;background:#FFF1EC}
+.viagem .ic .i{width:21px;height:21px;color:var(--teal)}
+.hub-card b{display:flex;align-items:center;gap:7px}
+.hub-card b .i{width:18px;height:18px}
+.hub-add{display:flex;align-items:center;justify-content:center;gap:8px}
+.fav,.ghostbtn,.mapabtn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.ghostbtn{display:flex}
+.mapabtn{display:flex;width:100%}
+.note{display:flex;gap:9px;align-items:flex-start}.note .i{margin-top:2px;color:var(--teal)}
+.stars button{display:grid;place-items:center;color:#D5E1DF}.stars button.on{color:#FFB547}
+.stars button .i{width:30px;height:30px;stroke-width:1.6}
+.stars.big button .i{width:42px;height:42px}
+.mot-nota{display:flex;align-items:center;gap:3px;white-space:nowrap;color:var(--ink)}.mot-nota .i{color:#FFB547;stroke:#FFB547}
+.fim-ic{font-size:0}.fim-ic .i{stroke-width:2.6}
+.navbtns button{display:flex;align-items:center;justify-content:center;gap:7px}
+.navbar .seta{display:grid;place-items:center;font-size:0}.navbar .seta .i{width:34px;height:34px;stroke-width:2.4}
+.intro-arte span{display:grid;place-items:center;font-size:0;color:#fff}.intro-arte span .i{width:84px;height:84px;stroke-width:1.5;filter:drop-shadow(0 10px 18px rgba(0,0,0,.25))}
+.chat h2,.chat-topo h2{display:flex;align-items:center;gap:8px}
+.ai button .i{width:20px;height:20px}
+.acoes3 button i.sos-sel{font-size:13px;font-weight:900;letter-spacing:.06em;border:2px solid currentColor;border-radius:8px;padding:0 6px;height:24px;line-height:20px}
+.hub-add{display:block;text-align:center;line-height:1.35}.hub-add .i{margin-right:4px}
+.hub-pedir .lupa{display:grid;place-items:center;font-size:0;color:#fff}
+.ai button .i{width:20px;height:20px}

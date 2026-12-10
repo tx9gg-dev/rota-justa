@@ -216,4 +216,20 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   assert.deepEqual(erros, []);
   console.log('ok G: número da casa (base IBGE), aviso e ajuste de ponto');
 }
+
+// H. excluir a própria conta (exigência da Google Play)
+{
+  const { p, erros } = await pagina();
+  await p.goto(base + '/');
+  await p.waitForSelector('.hub-tabs'); await p.click('[data-act=hub-aba][data-v=conta]');
+  await p.click('.mrow[data-act=perfil]'); await p.waitForSelector('[data-act=excluir-abrir]');
+  await p.click('[data-act=excluir-abrir]'); await p.waitForSelector('#exTxt');
+  assert.match(await texto(p, '#sheet'), /não pode ser desfeita/);
+  await p.click('[data-act=excluir-ok]');                       // sem digitar: não chama o banco
+  assert.equal(await p.evaluate(() => (window.__rpc || []).filter((x) => x.nome === 'excluir_minha_conta').length), 0);
+  await p.fill('#exTxt', 'excluir'); await p.click('[data-act=excluir-ok]');
+  await p.waitForFunction(() => (window.__rpc || []).some((x) => x.nome === 'excluir_minha_conta'));
+  assert.deepEqual(erros, []);
+  console.log('ok H: excluir conta pede confirmação e chama o banco');
+}
 await b.close(); srv.close();

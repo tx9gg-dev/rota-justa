@@ -1,5 +1,6 @@
 {
  "name": "Rota Justa",
+ "id": "/",
  "short_name": "Rota Justa",
  "description": "Corrida com preço justo, direto com o motorista.",
  "start_url": "/",
@@ -26,5 +27,10 @@
    "type": "image/png",
    "purpose": "maskable"
   }
- ]
+ ],
+ "categories": [
+  "travel",
+  "navigation"
+ ],
+ "prefer_related_applications": false
 }

@@ -1,6 +1,7 @@
 import { lerModo, setModo } from './tema.js';
 import { MAP_STYLE, MAP_STYLE_ESCURO, TILE_URL, TILE_ATTR, CENTER, ESTILOS } from './config.js';
 import { clarearEscuro } from './mapa-escuro.js';
+import { ic } from './icones.js';
 
 export const lerEstilo = () => { try { const v = localStorage.getItem('rj-estilo'); return ESTILOS[v] ? v : 'detalhado'; } catch (e) { return 'detalhado'; } };
 
@@ -88,7 +89,7 @@ export function criarMapa(el, onClick) {
   let botao = null;
   const aplicarEscuro = (v) => {
     escuro = !!v; setModo(escuro);
-    if (botao) { botao.textContent = escuro ? '☀️' : '🌙'; botao.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); }
+    if (botao) { botao.innerHTML = ic(escuro ? 'sol' : 'lua'); botao.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro'); }
     marcar();
     const g = gl && gl.getMaplibreMap && gl.getMaplibreMap();
     if (g) { try { g.setStyle(estilo()); } catch (e) { /* fica o mapa de imagens */ } }   // 'style.load' reaplica o clareamento
@@ -97,7 +98,7 @@ export function criarMapa(el, onClick) {
     onAdd() {
       const b = botao = L.DomUtil.create('button', 'mapmode');
       b.type = 'button';
-      b.textContent = escuro ? '☀️' : '🌙'; b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro');
+      b.innerHTML = ic(escuro ? 'sol' : 'lua'); b.setAttribute('aria-label', escuro ? 'Mapa claro' : 'Mapa escuro');
       L.DomEvent.disableClickPropagation(b);
       b.onclick = () => aplicarEscuro(!escuro);
       return b;

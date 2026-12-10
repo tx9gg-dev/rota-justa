@@ -216,7 +216,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   await p.fill('#fRot', 'Casa');
   await p.click('[data-act=fav-embarque]');
   await p.waitForFunction(() => document.querySelector('#sheet').textContent.includes('Casa'));
-  assert.match(await texto(p, '#sheet'), /🏠 Casa/);
+  assert.match(await texto(p, '#sheet'), /Casa/);
   await p.click('[data-act=p-carros]');
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('rj-pref')).carros), false);
   await p.click('[data-act=ajustes-voltar]');

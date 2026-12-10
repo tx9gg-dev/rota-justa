@@ -11,6 +11,8 @@ import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, mov
 import { rotaPassos, fmtMin, fmtDist, restante } from '../shared/nav.js';
 import { criarChat } from '../shared/chat.js';
 import { estadoPush, ativarPush, desativarPush, textoPush } from '../shared/push.js';
+import { ic, setaNav } from '../shared/icones.js';
+import { htmlExcluir, excluirConta } from '../shared/excluir.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
@@ -23,7 +25,7 @@ function lerPref() {
   try { return { ...PREF_PADRAO, ...JSON.parse(localStorage.getItem('rj-pref') || '{}') }; } catch (e) { return { ...PREF_PADRAO }; }
 }
 function salvarPref() { try { localStorage.setItem('rj-pref', JSON.stringify(S.pref)); } catch (e) { /* sem armazenamento */ } }
-const iconeFav = (r) => { const t = String(r).toLowerCase(); return /casa|lar/.test(t) ? '🏠' : /trabalho|servi|empresa/.test(t) ? '💼' : /escola|facul|estudo/.test(t) ? '🎓' : '⭐'; };
+const iconeFav = (r) => { const t = String(r).toLowerCase(); return ic(/casa|lar/.test(t) ? 'casa' : /trabalho|servi|empresa/.test(t) ? 'maleta' : /escola|facul|estudo/.test(t) ? 'capelo' : 'estrela'); };
 
 const S = {
   pref: lerPref(), frota: [], nOnline: null, favs: [], recentes: [], favRot: '', bFav: { msg: '', itens: [] },
@@ -81,10 +83,10 @@ const TELAS = {
 
   embarque: {
     html: () => `<button class="back" data-act="voltar-origem">‹ Voltar</button><h2>Onde você embarca?</h2>
-      <div class="ai"><input id="qOrigem" placeholder="Buscar endereço de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">⌕</button></div>
+      <div class="ai"><input id="qOrigem" placeholder="Buscar endereço de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">${ic('lupa')}</button></div>
       ${listaLugares(S.bOrigem, 'pick-origem')}
-      <button class="ghostbtn" data-act="gps">📍 Usar minha localização</button>
-      <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">🗺 Marcar no mapa</button>`,
+      <button class="ghostbtn" data-act="gps">${ic('pino')} Usar minha localização</button>
+      <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">${ic('mapa')} Marcar no mapa</button>`,
   },
 
   'mapa-origem': {
@@ -106,9 +108,9 @@ const TELAS = {
            <button class="row" data-act="centro-cidade"><span><b>Centro de ${esc(c.cidade)}</b><small>Preço fixo</small></span><em>${brl(t.base)}</em></button>`
         : `<div class="note" style="background:var(--mint);color:var(--ink)">Dentro da cidade o preço é pela distância (mínimo ${brl(8)}).</div>`}
       <h4>Digite a rua ou o local em ${esc(c.cidade)}</h4>
-      <div class="ai"><input id="qRua" placeholder="Ex: Rua Ramiro da Silva Rocha, 66" autocomplete="off"><button data-act="buscar-rua" aria-label="Buscar">⌕</button></div>
+      <div class="ai"><input id="qRua" placeholder="Ex: Rua Ramiro da Silva Rocha, 66" autocomplete="off"><button data-act="buscar-rua" aria-label="Buscar">${ic('lupa')}</button></div>
       ${blocoBusca(S.bRua, 'pick-rua', true)}
-      <button class="ghostbtn" data-act="marcar-destino">🗺 Marcar no mapa</button>`;
+      <button class="ghostbtn" data-act="marcar-destino">${ic('mapa')} Marcar no mapa</button>`;
     },
   },
 
@@ -120,7 +122,7 @@ const TELAS = {
         <button class="rp" data-act="voltar-destino"><i class="dot sq"></i><span><small>Destino</small><b>${esc(S.destino.nome)}</b></span><u>alterar</u></button>
       </div>
       ${S.destino.semNumero ? `<div class="note">${S.destino.aprox ? 'Achei o endereço, mas a posição da casa é aproximada.' : 'Esse endereço não tem o número exato no mapa.'} <b>Confira o ponto</b> para o motorista chegar na porta certa.</div>` : ''}
-      <button class="ghostbtn" style="margin:0 0 8px${S.destino.semNumero ? ';border-color:var(--coral);color:var(--coral);font-weight:800' : ''}" data-act="ajustar-ponto">📍 ${S.destino.semNumero ? 'Conferir e ajustar o ponto no mapa' : 'Ajustar ponto no mapa'}</button>
+      <button class="ghostbtn" style="margin:0 0 8px${S.destino.semNumero ? ';border-color:var(--coral);color:var(--coral);font-weight:800' : ''}" data-act="ajustar-ponto">${ic('pino')} ${S.destino.semNumero ? 'Conferir e ajustar o ponto no mapa' : 'Ajustar ponto no mapa'}</button>
       <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
       ${chipBox()}
       <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
@@ -143,6 +145,7 @@ const TELAS = {
     html: () => `<button class="back" data-act="ajustes">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque no lugar que você quer salvar como <b>${esc(S.favRot || 'favorito')}</b>.</div>`,
   },
   perfil: { full: true, html: htmlPerfil },
+  excluir: { full: true, html: htmlExcluir },
   recibo: { full: true, html: htmlRecibo },
 };
 
@@ -189,7 +192,7 @@ async function atualizarAjuste() {
 const telaInicial = () => (S.pref.hub ? 'inicio' : 'home');
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 function viagemHtml(h, i, mostrarBotao = true) {
-  return `<div class="viagem"><button class="main" data-act="recibo" data-i="${i}"><span class="ic">🚗</span><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${brl(h.preco)} · ${PAG[h.pagamento]}</small></span></button>${mostrarBotao ? `<button class="de-novo" data-act="pedir-de-novo" data-i="${i}">Pedir de novo</button>` : ''}</div>`;
+  return `<div class="viagem"><button class="main" data-act="recibo" data-i="${i}"><span class="ic">${ic('carro')}</span><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${brl(h.preco)} · ${PAG[h.pagamento]}</small></span></button>${mostrarBotao ? `<button class="de-novo" data-act="pedir-de-novo" data-i="${i}">Pedir de novo</button>` : ''}</div>`;
 }
 function htmlInicio() {
   const aba = S.hubAba || 'inicio';
@@ -198,12 +201,12 @@ function htmlInicio() {
   let corpo = '';
   if (aba === 'inicio') {
     const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
-    corpo = `${aviso}<button class="hub-pedir" data-act="pedir"><span class="lupa">⌕</span><span><small>Pedir corrida</small><b>Para onde vamos?</b></span><i>›</i></button>
+    corpo = `${aviso}<button class="hub-pedir" data-act="pedir"><span class="lupa">${ic('lupa', { tam: 22 })}</span><span><small>Pedir corrida</small><b>Para onde vamos?</b></span><i>›</i></button>
       ${chipBox(false)}
-      ${S.favs.length ? `<h4>Seus lugares</h4>${blocoFavs()}` : `<button class="hub-add" data-act="ajustes">⭐ Salve Casa e Trabalho para pedir com um toque</button>`}
+      ${S.favs.length ? `<h4>Seus lugares</h4>${blocoFavs()}` : `<button class="hub-add" data-act="ajustes">${ic('estrela')} Salve Casa e Trabalho para pedir com um toque</button>`}
       <div class="hub-cards">
-        <div class="hub-card c1"><b>🔒 Preço fechado</b><span>O valor que você vê é o que paga, mesmo com trânsito.</span></div>
-        <div class="hub-card c2"><b>🛡 Viagem segura</b><span>Placa e foto do motorista e link para compartilhar a corrida.</span></div>
+        <div class="hub-card c1"><b>${ic('cadeado')} Preço fechado</b><span>O valor que você vê é o que paga, mesmo com trânsito.</span></div>
+        <div class="hub-card c2"><b>${ic('escudo')} Viagem segura</b><span>Placa e foto do motorista e link para compartilhar a corrida.</span></div>
       </div>
       <div class="hub-sec"><h4>Últimas corridas</h4>${S.historico.length > 3 ? '<button class="linkbtn" style="margin:0" data-act="hub-aba" data-v="corridas">Ver tudo</button>' : ''}</div>
       ${S.historico.length ? S.historico.slice(0, 3).map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Suas corridas finalizadas aparecem aqui, para pedir de novo com um toque.</p>'}`;
@@ -212,14 +215,14 @@ function htmlInicio() {
   } else {
     const tg = (on, act) => `<button class="tgl ${on ? 'on' : ''}" data-act="${act}" aria-label="alternar"></button>`;
     corpo = `<div class="hub-conta">${avatar(p, 84)}<b>${esc(p.nome)}</b><small>Passageiro</small></div>
-      <button class="mrow" data-act="perfil"><span class="ic">👤</span><span><b>Meu perfil</b><small>Nome, celular e contato de emergência</small></span><em>›</em></button>
-      <button class="mrow" data-act="ajustes"><span class="ic">⚙️</span><span><b>Ajustes e lugares favoritos</b><small>Mapa, sons, pagamento e avisos</small></span><em>›</em></button>
-      <div class="mrow nolink"><span class="ic">🌙</span><span><b>Tema escuro</b></span>${tg(lerModo(), 'p-escuro')}</div>
-      <div class="mrow nolink"><span class="ic">🧪</span><span><b>Nova tela de início</b><small>Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
-      <button class="mrow sair" data-act="sair"><span class="ic">🚪</span><span><b>Sair da conta</b></span></button>`;
+      <button class="mrow" data-act="perfil"><span class="ic">${ic('pessoa')}</span><span><b>Meu perfil</b><small>Nome, celular e contato de emergência</small></span><em>›</em></button>
+      <button class="mrow" data-act="ajustes"><span class="ic">${ic('ajustes')}</span><span><b>Ajustes e lugares favoritos</b><small>Mapa, sons, pagamento e avisos</small></span><em>›</em></button>
+      <div class="mrow nolink"><span class="ic">${ic('lua')}</span><span><b>Tema escuro</b></span>${tg(lerModo(), 'p-escuro')}</div>
+      <div class="mrow nolink"><span class="ic">${ic('frasco')}</span><span><b>Nova tela de início</b><small>Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
+      <button class="mrow sair" data-act="sair"><span class="ic">${ic('sair')}</span><span><b>Sair da conta</b></span></button>`;
   }
-  const tab = (v, ic, nome) => `<button class="${aba === v ? 'on' : ''}" data-act="hub-aba" data-v="${v}"><i>${ic}</i>${nome}</button>`;
-  return `<div class="hub">${top}${corpo}</div><nav class="hub-tabs">${tab('inicio', '🏠', 'Início')}${tab('corridas', '🕘', 'Corridas')}${tab('conta', '👤', 'Conta')}</nav>`;
+  const tab = (v, icone, nome) => `<button class="${aba === v ? 'on' : ''}" data-act="hub-aba" data-v="${v}"><i>${ic(icone, { tam: 24 })}</i>${nome}</button>`;
+  return `<div class="hub">${top}${corpo}</div><nav class="hub-tabs">${tab('inicio', 'casa', 'Início')}${tab('corridas', 'relogio', 'Corridas')}${tab('conta', 'pessoa', 'Conta')}</nav>`;
 }
 async function carregarHist() {
   if (!sb || !S.uid) return;
@@ -232,13 +235,13 @@ function htmlHome() {
   const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
   const ep = estadoPush();
   const dica = (ep === 'inativo' || ep === 'ios-instalar') && !dicaPushNao()
-    ? `<div class="note">🔔 ${ep === 'inativo' ? 'Ative os avisos para saber quando o motorista aceitar e chegar.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
-  return `<div class="hirow">${S.pref.hub ? '<button class="hub-volta" data-act="inicio" aria-label="Voltar ao início">‹ Início</button>' : `<p class="hi">Oi, ${esc(primeiroNome())}</p>`}${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">⚙️</button></div>${aviso}${dica}
+    ? `<div class="note">${ic('sino')} ${ep === 'inativo' ? 'Ative os avisos para saber quando o motorista aceitar e chegar.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
+  return `<div class="hirow">${S.pref.hub ? '<button class="hub-volta" data-act="inicio" aria-label="Voltar ao início">‹ Início</button>' : `<p class="hi">Oi, ${esc(primeiroNome())}</p>`}${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">${ic('ajustes')}</button></div>${aviso}${dica}
     <button class="emb" data-act="trocar-origem"><i class="dot"></i><span><small>Embarque</small><b>${S.origem.semGps ? 'Definir meu embarque' : esc(S.origem.nome)}</b></span><u>trocar</u></button>
-    <div class="ai big"><input id="qDest" placeholder="Para onde vamos?" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">⌕</button></div>
+    <div class="ai big"><input id="qDest" placeholder="Para onde vamos?" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">${ic('lupa')}</button></div>
     ${listaLugares(S.bDest, 'pick-dest', true)}
     ${S.bDest.itens.length || S.bDest.msg ? '' : blocoFavs()}
-    <button class="linkbtn mapabtn" data-act="marcar-destino">🗺 Escolher no mapa</button>`;
+    <button class="linkbtn mapabtn" data-act="marcar-destino">${ic('mapa')} Escolher no mapa</button>`;
 }
 const dicaPushNao = () => { try { return localStorage.getItem('rj-push-no') === '1'; } catch (e) { return false; } };
 function chipOnline(mini) {
@@ -329,7 +332,7 @@ function htmlCorrida() {
   const nota = m ? Number(m.nota_media).toFixed(1).replace('.', ',') : '';
   const placa = m ? `<div class="placa-br"><i>BRASIL</i><b>${esc(m.placa)}</b></div>` : '';
   const motCard = m ? `<div class="mot-card">
-      <div class="mot-av">${avatar(S.motPerfil, 64)}<span class="mot-nota">★ ${nota}</span></div>
+      <div class="mot-av">${avatar(S.motPerfil, 64)}<span class="mot-nota">${ic('estrela', { tam: 13, cheio: true })} ${nota}</span></div>
       <div class="mot-info"><b>${esc(nomeMot)}</b><span><i class="cor" style="background:${corCss(m.veiculo_cor)}"></i>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())}</span><small>${Number(m.total_corridas || 0)} corridas</small></div>
       ${placa}</div>` : '';
 
@@ -340,16 +343,16 @@ function htmlCorrida() {
       ${chipBox()}
       <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
       ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
-      <div class="acoes3"><button data-act="compartilhar"><i>🔗</i><span>Compartilhar</span></button><button data-act="cancelar" class="perigo"><i>✕</i><span>Cancelar</span></button></div>`;
+      <div class="acoes3"><button data-act="compartilhar"><i>${ic('compartilhar')}</i><span>Compartilhar</span></button><button data-act="cancelar" class="perigo"><i>${ic('x')}</i><span>Cancelar</span></button></div>`;
   }
   if (c.status === 'cancelada') {
-    return `<div class="fim"><div class="fim-ic cancel">✕</div><h2>Corrida cancelada</h2><p class="hint">Quando quiser, é só pedir de novo.</p></div><button class="btn teal" data-act="fim">Voltar ao início</button>`;
+    return `<div class="fim"><div class="fim-ic cancel">${ic('x', { tam: 34 })}</div><h2>Corrida cancelada</h2><p class="hint">Quando quiser, é só pedir de novo.</p></div><button class="btn teal" data-act="fim">Voltar ao início</button>`;
   }
   if (c.status === 'finalizada') {
-    return `<div class="fim"><div class="fim-ic ok">✓</div><h2>Chegou bem!</h2></div>${motCard}
+    return `<div class="fim"><div class="fim-ic ok">${ic('ok', { tam: 34 })}</div><h2>Chegou bem!</h2></div>${motCard}
       <div class="price"><span>Pague a ${esc(nomeMot.split(' ')[0])} em ${pag}</span><strong>${brl(c.preco)}</strong><small>O mesmo valor combinado antes da corrida.</small></div>
       <p class="hint" style="text-align:center">Como foi a viagem?</p>
-      <div class="stars big">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}" aria-label="${n} estrelas">★</button>`).join('')}</div>
+      <div class="stars big">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}" aria-label="${n} estrelas">${ic('estrela', { tam: 34, cheio: S.estrelas >= n })}</button>`).join('')}</div>
       <button class="btn teal" data-act="concluir">Concluir</button>
       <button class="linkbtn" data-act="denunciar">Denunciar ou bloquear este motorista</button>`;
   }
@@ -361,7 +364,7 @@ function htmlCorrida() {
     ${c.status === 'chegou' ? '<p class="hint" style="margin:0 0 6px">Confira a placa e entre no carro.</p>' : `<div id="etaBox">${etaHtml()}</div>`}
     ${motCard}${codigo}
     ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
-    <div class="acoes3"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="compartilhar"><i>🔗</i><span>${S.compartilhando ? 'Compartilhando' : 'Compartilhar'}</span></button><button data-act="sos" class="perigo"><i>🆘</i><span>Emergência</span></button></div>
+    <div class="acoes3"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="compartilhar"><i>${ic('compartilhar')}</i><span>${S.compartilhando ? 'Compartilhando' : 'Compartilhar'}</span></button><button data-act="sos" class="perigo"><i class="sos-sel">SOS</i><span>Emergência</span></button></div>
     ${S.compartilhando ? '<button class="linkbtn" data-act="parar-comp">Parar de compartilhar</button>' : ''}
     <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
     <div class="rodape-links">${c.status !== 'em_andamento' ? '<button data-act="cancelar">Cancelar corrida</button>' : ''}<button data-act="denunciar">Denunciar ou bloquear</button></div>`;
@@ -369,7 +372,7 @@ function htmlCorrida() {
 
 const CORES = { branco: '#ffffff', branca: '#ffffff', preto: '#111111', preta: '#111111', prata: '#c0c4c8', cinza: '#808890', vermelho: '#d32f2f', vermelha: '#d32f2f', azul: '#1e56c8', verde: '#2e7d32', amarelo: '#f9c80e', amarela: '#f9c80e', laranja: '#ef6c00', marrom: '#6d4c41', bege: '#d9c3a0', dourado: '#c9a227', dourada: '#c9a227', vinho: '#7b1e3a' };
 const corCss = (c) => CORES[String(c || '').trim().toLowerCase()] || '#9aa5a8';
-const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `<i>💬</i><span>Mensagem</span>${n ? `<em class="badge">${n}</em>` : ''}`; };
+const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `<i>${ic('chat')}</i><span>Mensagem</span>${n ? `<em class="badge">${n}</em>` : ''}`; };
 function pintarBtnChat() { const el = $('#btnChat'); if (el) el.innerHTML = chatLabel(); }
 function sincChat() {
   if (!chat) return;
@@ -483,7 +486,7 @@ function htmlPerfil() {
   const p = S.perfil || {};
   const v = S.privado || {};
   return `<button class="back" data-act="perfil-voltar">‹ Voltar</button><h2>Meu perfil</h2>
-    <button class="ghostbtn" style="margin-top:0" data-act="ajustes">⚙️ Ajustes do app e lugares favoritos</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="ajustes">${ic('ajustes')} Ajustes do app e lugares favoritos</button>
     <div class="pf">${avatar(p, 88)}<label class="up">${p.foto_url ? 'Trocar foto' : 'Adicionar foto'}<input type="file" accept="image/*" id="foto" hidden></label></div>
     <label class="field"><span>Nome</span><input id="pNome" value="${esc(p.nome)}"></label>
     <label class="field"><span>CPF</span><input value="${esc(maskCpf(v.cpf))}" disabled></label>
@@ -494,7 +497,8 @@ function htmlPerfil() {
     <button class="btn teal" data-act="salvar-perfil">Salvar</button>
     <h4>Histórico de corridas</h4>
     ${S.historico.length ? `<div class="list">${S.historico.map((h, i) => `<button class="row" data-act="recibo" data-i="${i}"><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${PAG[h.pagamento]}</small></span><em>${brl(h.preco)}</em></button>`).join('')}</div>` : '<p class="hint">Suas corridas vão aparecer aqui, com o recibo.</p>'}
-    <button class="ghostbtn" data-act="sair">Sair da conta</button>`;
+    <button class="ghostbtn" data-act="sair">Sair da conta</button>
+    <button class="linkbtn" style="color:#C2412D" data-act="excluir-abrir">Excluir minha conta</button>`;
 }
 
 function htmlRecibo() {
@@ -615,12 +619,12 @@ function htmlAjustes() {
     <div class="sec">Lugares favoritos</div>${favs}
     <div class="sec">Salvar um novo lugar</div>
     <label class="field"><span>Nome do lugar</span><input id="fRot" maxlength="24" placeholder="Casa, Trabalho, Mãe…" value="${esc(S.favRot)}"></label>
-    <div class="favs"><button class="fav" data-act="fav-rot" data-v="Casa">🏠 Casa</button><button class="fav" data-act="fav-rot" data-v="Trabalho">💼 Trabalho</button></div>
-    <div class="ai"><input id="qFav" placeholder="Buscar o endereço" autocomplete="off"><button data-act="fav-buscar" aria-label="Buscar">⌕</button></div>
+    <div class="favs"><button class="fav" data-act="fav-rot" data-v="Casa">${ic('casa')} Casa</button><button class="fav" data-act="fav-rot" data-v="Trabalho">${ic('maleta')} Trabalho</button></div>
+    <div class="ai"><input id="qFav" placeholder="Buscar o endereço" autocomplete="off"><button data-act="fav-buscar" aria-label="Buscar">${ic('lupa')}</button></div>
     ${busca}${res}
-    <button class="ghostbtn" data-act="fav-aqui">📍 Usar onde estou agora</button>
+    <button class="ghostbtn" data-act="fav-aqui">${ic('pino')} Usar onde estou agora</button>
     <button class="ghostbtn" style="margin-top:0" data-act="fav-embarque">Usar meu embarque: ${esc(S.origem.nome)}</button>
-    <button class="ghostbtn" style="margin-top:0" data-act="fav-mapa">🗺 Marcar no mapa</button>
+    <button class="ghostbtn" style="margin-top:0" data-act="fav-mapa">${ic('mapa')} Marcar no mapa</button>
     <div class="sec">Mapa e corrida</div>
     <div class="opc"><span>Tema escuro<small>App e mapa em cores escuras</small></span>${tg(escuro, 'p-escuro')}</div>
     <div class="opc" style="display:block"><span>Estilo do mapa<small>Detalhado, colorido, limpo ou satélite</small></span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
@@ -634,7 +638,7 @@ function htmlAjustes() {
     ${(() => { const e = estadoPush(); return `<div class="opc"><span>Avisos no celular<small>${esc(textoPush[e] || '')}</small></span><button class="tgl ${e === 'ativo' ? 'on' : ''}" data-act="p-push" aria-label="alternar"></button></div>`; })()}
     <div class="opc"><span>Motoristas bloqueados<small>${S.nBloq ? `${S.nBloq} bloqueado${S.nBloq > 1 ? 's' : ''}` : 'Ninguém bloqueado'}</small></span>${S.nBloq ? '<button class="linkbtn" style="margin:0" data-act="desbloquear-todos">desbloquear</button>' : ''}</div>
     <div class="sec">Conta</div>
-    <button class="ghostbtn" data-act="perfil">👤 Meu perfil e histórico</button>
+    <button class="ghostbtn" data-act="perfil">${ic('pessoa')} Meu perfil e histórico</button>
     <a class="ghostbtn" style="margin-top:0" href="../termos/passageiro.html" target="_blank" rel="noopener">Termos de uso</a>
     <a class="ghostbtn" style="margin-top:0" href="../termos/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>
     <button class="ghostbtn" style="margin-top:0" data-act="sair">Sair da conta</button>`;
@@ -780,6 +784,9 @@ async function acao(a, d) {
     case 'p-hub': S.pref.hub = !S.pref.hub; salvarPref(); if (S.tela === 'inicio' && !S.pref.hub) ir('home'); else render(); break;
     case 'perfil-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : telaInicial()); break;
     case 'sair': await sb.auth.signOut(); break;
+    case 'excluir-abrir': ir('excluir'); break;
+    case 'excluir-voltar': ir('perfil'); break;
+    case 'excluir-ok': { const err = await excluirConta(sb, $('#exTxt')); if (err) return toast(err, 6000); toast('Conta excluída.', 4000); await sb.auth.signOut(); break; }
 
     // ajustes e favoritos
     case 'p-estilo': if (mp) mp.setEstilo(d.v); render(); break;
@@ -1162,7 +1169,7 @@ async function iniciarSessao() {
     chat = criarChat({
       sb, uid: S.uid,
       rapidas: ['Estou na porta', 'Já estou saindo', 'Pode esperar um pouco?'],
-      aoNova: (m) => { toast('💬 ' + (S.motPerfil ? S.motPerfil.nome.split(' ')[0] : 'Motorista') + ': ' + String(m.texto).slice(0, 80), 6000); aviso(); pintarBtnChat(); },
+      aoNova: (m) => { toast((S.motPerfil ? S.motPerfil.nome.split(' ')[0] : 'Motorista') + ': ' + String(m.texto).slice(0, 80), 6000); aviso(); pintarBtnChat(); },
       aoAtualizar: () => { if (S.tela === 'chat') chat.pintarLista(); pintarBtnChat(); },
     });
     carregarBloqueios();

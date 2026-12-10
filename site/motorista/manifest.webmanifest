@@ -1,5 +1,6 @@
 {
  "name": "Rota Justa Motorista",
+ "id": "/motorista/",
  "short_name": "RJ Motorista",
  "description": "Área do motorista parceiro.",
  "start_url": "/motorista/",
@@ -26,5 +27,10 @@
    "type": "image/png",
    "purpose": "maskable"
   }
- ]
+ ],
+ "categories": [
+  "travel",
+  "navigation"
+ ],
+ "prefer_related_applications": false
 }

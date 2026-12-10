@@ -90,3 +90,11 @@
 ## v10.7 (busca mais limpa)
 - Digitou **rua + número** e o endereço foi achado (OpenStreetMap ou base do IBGE): a lista mostra **só esse endereço** (no máximo 3, se a mesma rua existir em mais de uma cidade). Antes aparecia também outras ruas, escolas e lugares parecidos. Se só houver posição aproximada, mostra só as aproximadas. Sem número, ou sem achar o endereço, a lista continua com várias opções.
 - Teste: `tests/unit.mjs` (final).
+
+## v11.0 (visual profissional, ícones próprios e preparo para a Play Store)
+- **Ícones próprios (SVG)** no lugar de todos os emojis, em passageiro, motorista, intro, chat e mapa: casa, maleta, pino, sino, estrela, escudo, relógio, etc., com traço uniforme e a cor do tema (`site/shared/icones.js`). Setas de navegação, estrelas de avaliação e botão de emergência (SOS) também ficaram desenhados.
+- Menu "Conta": ícones em quadradinhos, "Sair" em destaque vermelho; barra inferior com ícones que acendem na aba ativa.
+- **Excluir minha conta** (exigência da Google Play e da LGPD): tela de confirmação nos dois apps + `supabase/v10.sql` (apaga CPF, celular, e-mail, foto, documentos, favoritos; mantém corridas sem nome; bloqueia novo login) + página pública `site/excluir-conta/`.
+- **Play Store**: `docs/PLAY-STORE.md` (custos, exigências, passo a passo, rascunho de segurança de dados), `extras/play-store/` (ícone 512, imagem de destaque 1024x500, modelo de assetlinks), manifests com `id` e categorias.
+- Testes: `tests/v10.sql` (PostgreSQL 16), `tests/hub-folha.mjs` H (excluir conta), smoke/unit ajustados.
+- **Pendente (você):** rodar `v10.sql`; preencher [COLCHETES] da Política, Termos e página de exclusão; domínio definitivo; conta de desenvolvedor; tirar capturas de tela reais.

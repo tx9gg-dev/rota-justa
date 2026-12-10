@@ -10,6 +10,8 @@ import { iniciarAudio, tocarChamada, pararChamada, estadoAudio, emMudo, alternar
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, calor } from '../shared/map.js';
 import { criarChat } from '../shared/chat.js';
 import { estadoPush, ativarPush, desativarPush, textoPush } from '../shared/push.js';
+import { ic, setaNav } from '../shared/icones.js';
+import { htmlExcluir, excluirConta } from '../shared/excluir.js';
 
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
@@ -111,6 +113,7 @@ const TELAS = {
   denunciar: { html: htmlDenunciar },
   ganhos: { full: true, html: htmlGanhos },
   perfil: { full: true, html: htmlPerfil },
+  excluir: { full: true, html: htmlExcluir },
 };
 
 function formLogin() {
@@ -137,7 +140,7 @@ function formCadastro() {
 function cabecalho() {
   const m = S.mot;
   return `<div class="driver">${avatar(S.perfil, 46)}<div style="flex:1"><b>${esc(S.perfil.nome)}</b><small>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())} · ${S.online ? 'Online' : 'Offline'}</small></div>
-    <button class="sino" data-act="mudo" aria-label="${emMudo() ? 'Ativar som' : 'Silenciar'}">${emMudo() ? '🔕' : '🔔'}</button><button class="sw ${S.online ? 'on' : ''}" data-act="online" aria-label="Ficar online"><i></i></button></div>
+    <button class="sino" data-act="mudo" aria-label="${emMudo() ? 'Ativar som' : 'Silenciar'}">${ic(emMudo() ? 'sinomudo' : 'sino')}</button><button class="sw ${S.online ? 'on' : ''}" data-act="online" aria-label="Ficar online"><i></i></button></div>
     <div class="stats"><div><small>Hoje</small><b>${brl(S.ganhosHoje)}</b></div><div><small>Corridas</small><b>${m.total_corridas}</b></div><div><small>Nota</small><b>${Number(m.nota_media).toFixed(1).replace('.', ',')}</b></div></div>${metaBarra()}`;
 }
 
@@ -161,8 +164,8 @@ function htmlPainel() {
   }
   const ep = estadoPush();
   const dica = (ep === 'inativo' || ep === 'ios-instalar') && !dicaPushNao()
-    ? `<div class="note">🔔 ${ep === 'inativo' ? 'Ative os avisos para saber de novas corridas mesmo com o app fechado.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
-  return cabecalho() + (S.online ? calorTexto() : '') + corpo + dica + '<button class="ghostbtn" data-act="ganhos">📊 Meus ganhos e meta</button>';
+    ? `<div class="note">${ic('sino')} ${ep === 'inativo' ? 'Ative os avisos para saber de novas corridas mesmo com o app fechado.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
+  return cabecalho() + (S.online ? calorTexto() : '') + corpo + dica + `<button class="ghostbtn" data-act="ganhos">${ic('grafico')} Meus ganhos e meta</button>`;
 }
 
 const dicaPushNao = () => { try { return localStorage.getItem('rj-push-no') === '1'; } catch (e) { return false; } };
@@ -173,7 +176,7 @@ function metaBarra() {
   if (!g || !(+g.meta > 0)) return '';
   const pct = Math.min(100, Math.round((S.ganhosHoje / +g.meta) * 100));
   const falta = Math.max(0, +g.meta - S.ganhosHoje);
-  return `<div class="meta"><i style="width:${pct}%"></i><span>${falta > 0 ? `Meta de hoje ${brl(+g.meta)} · faltam ${brl(falta)}` : `🎉 Meta de hoje batida! ${brl(+g.meta)}`}</span></div>`;
+  return `<div class="meta"><i style="width:${pct}%"></i><span>${falta > 0 ? `Meta de hoje ${brl(+g.meta)} · faltam ${brl(falta)}` : `${ic('trofeu')} Meta de hoje batida! ${brl(+g.meta)}`}</span></div>`;
 }
 
 function htmlGanhos() {
@@ -194,10 +197,10 @@ function htmlGanhos() {
 
 /** Mapa de calor: onde saíram mais pedidos na última hora. */
 function calorTexto() {
-  if (!S.calor.length) return '<div class="note">🔥 Poucos pedidos na última hora. Fique de olho: o aviso aparece aqui.</div>';
+  if (!S.calor.length) return `<div class="note">${ic('chama')} Poucos pedidos na última hora. Fique de olho: o aviso aparece aqui.</div>`;
   const t = S.calor[0];
   const dist = S.pos ? hav(S.pos, [t.lat, t.lng]) * 1.3 : null;
-  return `<div class="note">🔥 Mais pedidos: <b>${t.pedidos}</b> na última hora${dist != null ? `, a cerca de ${km1(dist.toFixed(1))} km de você` : ''}. Veja as manchas no mapa.</div>`;
+  return `<div class="note">${ic('chama')} Mais pedidos: <b>${t.pedidos}</b> na última hora${dist != null ? `, a cerca de ${km1(dist.toFixed(1))} km de você` : ''}. Veja as manchas no mapa.</div>`;
 }
 async function carregarCalor() {
   if (!sb || !S.uid || !S.online || !S.pos || S.tela !== 'painel') return;
@@ -212,7 +215,7 @@ async function carregarCalor() {
 function mostrarCalor() { if (mp) calor(mp, S.tela === 'painel' && S.online ? S.calor : []); }
 
 /* ---- chat, denúncia ---- */
-const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `<i>💬</i><span>Mensagem</span>${n ? `<em class="badge">${n}</em>` : ''}`; };
+const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `<i>${ic('chat')}</i><span>Mensagem</span>${n ? `<em class="badge">${n}</em>` : ''}`; };
 function pintarBtnChat() { const el = $('#btnChat'); if (el) el.innerHTML = chatLabel(); }
 function sincChat() {
   if (!chat) return;
@@ -256,7 +259,7 @@ function navLink(lat, lng) {
 /** Navegação dentro do app: caixa de tempo/distância + botões. O link do Google Maps só aparece se a rota não carregar. */
 function navPainel(lat, lng) {
   return `<div class="navinfo" id="navInfo">${infoNav()}</div>
-    <div class="navbtns"><button data-act="voz" class="${voz() ? 'on' : ''}">🔊 Voz</button><button id="bSeguir" data-act="centralizar" class="${S.seguir ? 'on' : ''}">◎ Seguir</button></div>
+    <div class="navbtns"><button data-act="voz" class="${voz() ? 'on' : ''}">${ic('voz')} Voz</button><button id="bSeguir" data-act="centralizar" class="${S.seguir ? 'on' : ''}">${ic('alvo')} Seguir</button></div>
     ${S.navFalhou ? `<a class="linkbtn" href="${navLink(lat, lng)}" target="_blank" rel="noopener">Sem rota no app agora. Abrir no Google Maps ↗</a>` : ''}`;
 }
 function infoNav() {
@@ -283,8 +286,8 @@ function pintarNav() {
   const dist = p ? hav(S.pos, p.loc) * 1000 : 0;
   const fim = n.idx >= n.passos.length - 1;
   el.innerHTML = fim && dist < 40
-    ? '<span class="seta">🏁</span><div><b>Você chegou</b></div>'
-    : `<span class="seta">${esc(p ? p.seta : '⬆')}</span><div><span class="dist">${fmtDist(dist)}</span><b>${esc(p ? p.txt : 'Siga em frente')}</b></div>`;
+    ? `<span class="seta">${ic('bandeira', { tam: 34 })}</span><div><b>Você chegou</b></div>`
+    : `<span class="seta">${setaNav(p ? p.seta : '⬆')}</span><div><span class="dist">${fmtDist(dist)}</span><b>${esc(p ? p.txt : 'Siga em frente')}</b></div>`;
 }
 async function carregarNav() {
   const c = S.corrida;
@@ -335,7 +338,7 @@ function htmlCorrida() {
   const p = S.passageiro;
   const quem = `<div class="driver">${avatar(p, 52)}<div><b>${esc(p ? p.nome : 'Passageiro')}</b><small>${esc(c.origem_nome)} → ${esc(c.destino_nome)}</small></div></div>`;
   const paraQuem = c.para_nome ? `<div class="note">Quem vai no carro: <b>${esc(c.para_nome)}</b> (pedido por ${esc(p ? p.nome.split(' ')[0] : 'passageiro')}). Combine detalhes pelo chat.</div>` : '';
-  const botoes = `<div class="acoes3 dois"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="denunciar" class="perigo"><i>⚠️</i><span>Denunciar</span></button></div>`;
+  const botoes = `<div class="acoes3 dois"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="denunciar" class="perigo"><i>${ic('alerta')}</i><span>Denunciar</span></button></div>`;
   const valor = `<p class="hint">Valor travado ${brl(c.preco)} · ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}.</p>`;
   if (c.status === 'aceita') {
     return `<span class="selo-st aceita">a caminho do embarque</span>${quem}${paraQuem}<h2>Vá até o embarque</h2>${valor}
@@ -363,7 +366,7 @@ function htmlCorrida() {
     return `<h2>Corrida finalizada</h2>
       <div class="price"><span>Receber de ${esc(p ? p.nome.split(' ')[0] : 'passageiro')} em ${PAG[c.pagamento]}</span><strong>${brl(c.preco)}</strong><small>Igual ao valor que o passageiro viu.</small></div>
       <p class="hint">Avalie o passageiro:</p>
-      <div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}">★</button>`).join('')}</div>
+      <div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}" aria-label="${n} estrelas">${ic('estrela', { tam: 34, cheio: S.estrelas >= n })}</button>`).join('')}</div>
       <button class="btn teal" data-act="recebi">Recebi</button>
       <button class="linkbtn" data-act="denunciar">Denunciar ou bloquear este passageiro</button>`;
   }
@@ -389,7 +392,8 @@ function htmlPerfil() {
     <h4>Histórico de corridas</h4>
     ${S.historico.length ? `<div class="list">${S.historico.map((h) => `<div class="row"><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${PAG[h.pagamento]}</small></span><em>${brl(h.preco)}</em></div>`).join('')}</div>` : '<p class="hint">Suas corridas aparecem aqui.</p>'}
     <a class="linkbtn" href="../termos/motorista.html" target="_blank" rel="noopener">Ver as cláusulas do motorista</a>
-    <button class="ghostbtn" data-act="sair">Sair da conta</button>`;
+    <button class="ghostbtn" data-act="sair">Sair da conta</button>
+    <button class="linkbtn" style="color:#C2412D" data-act="excluir-abrir">Excluir minha conta</button>`;
 }
 
 /* ------------------------------------------------------------------ mapa */
@@ -444,6 +448,9 @@ async function acao(a, d) {
   switch (a) {
     case 'aba': S.aba = d.v; ir('auth'); break;
     case 'sair': pararTudo(); await sb.auth.signOut(); break;
+    case 'excluir-abrir': ir('excluir'); break;
+    case 'excluir-voltar': ir('perfil'); break;
+    case 'excluir-ok': { const err = await excluirConta(sb, $('#exTxt')); if (err) return toast(err, 6000); toast('Conta excluída.', 4000); pararTudo(); await sb.auth.signOut(); break; }
     case 'atualizar': iniciarSessao(true); break;
     case 'perfil': S.tela === 'perfil' ? voltarDoPerfil() : abrirPerfil(); break;
     case 'perfil-voltar': voltarDoPerfil(); break;
@@ -839,7 +846,7 @@ async function iniciarSessao(forcar = false) {
     chat = criarChat({
       sb, uid: S.uid,
       rapidas: ['Estou chegando', 'Cheguei, estou na frente', 'Pode me enviar o ponto exato?'],
-      aoNova: (m) => { toast('💬 ' + (S.passageiro ? S.passageiro.nome.split(' ')[0] : 'Passageiro') + ': ' + String(m.texto).slice(0, 80), 6000); aviso(); pintarBtnChat(); },
+      aoNova: (m) => { toast((S.passageiro ? S.passageiro.nome.split(' ')[0] : 'Passageiro') + ': ' + String(m.texto).slice(0, 80), 6000); aviso(); pintarBtnChat(); },
       aoAtualizar: () => { if (S.tela === 'chat') chat.pintarLista(); pintarBtnChat(); },
     });
     if (estadoPush() === 'ativo') ativarPush(sb, true);

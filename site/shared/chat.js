@@ -1,5 +1,6 @@
 // Chat de texto da corrida (sem ligação). Tempo real pelo Supabase, com consulta de reserva a cada 7 s.
 import { esc, toast } from './ui.js';
+import { ic } from './icones.js';
 
 const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -72,10 +73,10 @@ export function criarChat({ sb, uid, rapidas = [], aoNova = () => {}, aoAtualiza
 
   /** Tela do chat. */
   e.html = (nomeOutro) => `<button class="back" data-act="chat-voltar">‹ Voltar para a corrida</button>
-    <h2>💬 ${esc(nomeOutro || 'Mensagens')}</h2>
+    <h2>${ic('chat')} ${esc(nomeOutro || 'Mensagens')}</h2>
     <div class="chat" id="chatLista">${bolhas()}</div>
     <div class="favs">${rapidas.map((r) => `<button class="fav" data-act="chat-rapida" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>
-    <div class="ai"><input id="chatTxt" maxlength="500" placeholder="Escreva uma mensagem" autocomplete="off" enterkeyhint="send"><button data-act="chat-enviar" aria-label="Enviar">➤</button></div>
+    <div class="ai"><input id="chatTxt" maxlength="500" placeholder="Escreva uma mensagem" autocomplete="off" enterkeyhint="send"><button data-act="chat-enviar" aria-label="Enviar">${ic('enviar')}</button></div>
     <p class="hint" style="text-align:center">Só texto. Seu número de telefone não aparece para a outra pessoa.</p>`;
   return e;
 }
