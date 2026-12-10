@@ -54,8 +54,13 @@ export function setModo(v) {
 }
 document.documentElement.dataset.modo = lerModo() ? 'escuro' : 'claro';
 
+/** O nome antigo ("Rota Justa"/"Rush") que ainda esteja no banco ou no cache vira "Rush Corridas". */
+export function limparNome(cfg) {
+  if (cfg && typeof cfg.nome === 'string' && (/rota\s*justa/i.test(cfg.nome) || /^\s*rush\s*$/i.test(cfg.nome))) return { ...cfg, nome: 'Rush Corridas' };
+  return cfg;
+}
 export function configLocal() {
-  try { return JSON.parse(localStorage.getItem(CACHE) || '{}'); } catch (e) { return {}; }
+  try { return limparNome(JSON.parse(localStorage.getItem(CACHE) || '{}')); } catch (e) { return {}; }
 }
 
 /** Aplica o cache na hora e depois busca a versão nova no banco. */
@@ -65,9 +70,10 @@ export async function carregarConfig(sb) {
   try {
     const { data } = await sb.from('config_app').select('*').eq('id', 1).maybeSingle();
     if (data) {
-      try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch (e) { /* ignora */ }
-      aplicarTema(data);
-      return data;
+      const cfg = limparNome(data);
+      try { localStorage.setItem(CACHE, JSON.stringify(cfg)); } catch (e) { /* ignora */ }
+      aplicarTema(cfg);
+      return cfg;
     }
   } catch (e) { /* sem rede: fica o cache */ }
   return cache;
