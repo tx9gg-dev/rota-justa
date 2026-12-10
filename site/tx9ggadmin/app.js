@@ -217,7 +217,12 @@ function viewConfig() {
     <p class="hint" style="margin:4px 0 10px">${S.mfa ? 'Código no celular ATIVO neste login. Mesmo que descubram sua senha, sem o código ninguém usa o painel (depois que você ligar a exigência no banco, veja o tutorial).' : 'Seu login ainda não tem código no celular. Ative agora: use o app Google Authenticator ou Authy.'}</p>
     ${S.mfa ? '' : '<button class="btn teal" data-act="mfa-ativar">Ativar código no celular</button>'}
     <p class="hint" style="margin:12px 0 4px"><b>Últimas ações no painel</b></p>
-    ${S.auditoria.length ? S.auditoria.map((a) => `<div class="kv" style="grid-template-columns:1fr"><div><small>${esc(fmtData(a.quando))} · ${esc((S.nomes[a.quem] || {}).nome || 'sistema')}</small>${esc(a.acao)} ${esc(a.alvo || '')}</div></div>`).join('') : '<div class="vazio">Nada registrado ainda.</div>'}</div>`;
+    ${S.auditoria.length ? S.auditoria.map((a) => `<div class="kv" style="grid-template-columns:1fr"><div><small>${esc(fmtData(a.quando))} · ${esc((S.nomes[a.quem] || {}).nome || 'sistema')}</small>${esc(a.acao)} ${esc(a.alvo || '')}</div></div>`).join('') : '<div class="vazio">Nada registrado ainda.</div>'}</div>
+  <div class="card" style="border:1px solid var(--coral)"><b style="color:var(--coral)">Zerar dados de teste</b>
+    <p class="hint" style="margin:4px 0 10px">Use uma vez, antes de abrir para o público: apaga <b>todas as corridas</b>, mensagens do chat e links de viagem, e volta o placar e a nota dos motoristas a zero. As contas, documentos, tarifas e configurações <b>ficam</b>. Não dá para desfazer (fica registrado na auditoria).</p>
+    <label class="check"><input type="checkbox" id="zr-den"><span>Apagar também as denúncias</span></label>
+    <label class="field" style="margin-top:8px"><span>Para confirmar, digite ZERAR</span><input id="zr-txt" autocomplete="off" autocapitalize="characters" placeholder="ZERAR"></label>
+    <div class="acts"><button class="no" data-act="zerar-dados">Zerar corridas de todos</button></div></div>`;
 }
 
 function viewDenuncias() {
@@ -286,6 +291,13 @@ ouvir(app, async (act, ds, el, ev) => {
     const { error } = await sb.rpc('admin_bloquear_conta', { p_id: ds.id, p_bloquear: false, p_motivo: null });
     if (error) return toast('Erro: ' + error.message, 6000);
     toast('Conta desbloqueada.'); await carregar(); desenhar();
+  } else if (act === 'zerar-dados') {
+    if (($('#zr-txt').value || '').trim().toUpperCase() !== 'ZERAR') return toast('Digite ZERAR no campo para confirmar.', 5000);
+    if (!confirm('Apagar TODAS as corridas e zerar o placar dos motoristas? Isso não pode ser desfeito.')) return;
+    const { data, error } = await sb.rpc('admin_zerar_dados_teste', { p_confirma: 'ZERAR', p_denuncias: $('#zr-den').checked });
+    if (error) return toast(error.message.includes('admin_zerar') ? 'Falta rodar o v11.sql no Supabase.' : 'Erro: ' + error.message, 7000);
+    await carregar(); desenhar();
+    toast(`Pronto: ${(data && data.corridas) || 0} corridas apagadas e o placar dos motoristas voltou a zero.`, 7000);
   } else if (act === 'mfa-ativar') {
     ativarMfa();
   } else if (act === 'salvar-tarifa') {

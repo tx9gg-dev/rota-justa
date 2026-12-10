@@ -98,3 +98,27 @@
 - **Play Store**: `docs/PLAY-STORE.md` (custos, exigências, passo a passo, rascunho de segurança de dados), `extras/play-store/` (ícone 512, imagem de destaque 1024x500, modelo de assetlinks), manifests com `id` e categorias.
 - Testes: `tests/v10.sql` (PostgreSQL 16), `tests/hub-folha.mjs` H (excluir conta), smoke/unit ajustados.
 - **Pendente (você):** rodar `v10.sql`; preencher [COLCHETES] da Política, Termos e página de exclusão; domínio definitivo; conta de desenvolvedor; tirar capturas de tela reais.
+
+## v11.1 (revisão de segurança, correções e lançamento)
+**Rode no Supabase (SQL Editor), depois do v10.sql: `supabase/v11.sql`.** Pode rodar mais de uma vez.
+
+### Segurança (revisão completa do banco e do código)
+Conferido em PostgreSQL 16: todas as tabelas com RLS, nenhuma função aberta ao público além das necessárias (login, preço, link de viagem), todas as funções "definer" com `search_path` fixo, nenhum dado de usuário escrito em HTML sem escape (e o CSP bloqueia scripts inline). O que foi encontrado e corrigido:
+- **Código de início da corrida** (4 dígitos): um motorista mal-intencionado podia testar os 10.000 números. Agora são **5 erros no máximo** por motorista; outro motorista que aceitar a corrida começa do zero.
+- **Veículo travado:** depois de aprovado, o motorista não troca mais placa, modelo, cor e ano sozinho (só o administrador). Antes dava para aprovar um carro e dirigir outro.
+- **Avisos no celular (push):** só aceita endereços dos serviços oficiais (Google, Firefox, Apple, Windows). Antes qualquer endereço https era aceito e o servidor poderia ser usado para "bater" em outros sites.
+- **Corridas esquecidas:** pedido sem resposta há 30 min some da fila dos motoristas (antes ficava para sempre e ocupava as 20 vagas da lista); corrida aceita e abandonada por 3 h é cancelada; "em andamento" esquecida por 10 h é encerrada. Sem isso, um celular que morria no meio da corrida deixava passageiro e motorista presos.
+
+### Painel admin
+- **Ajustes > "Zerar dados de teste":** apaga todas as corridas, mensagens do chat, links de viagem e (se marcar) denúncias; volta o placar e a nota dos motoristas a zero. Mantém contas, documentos, tarifas e configurações. Exige digitar ZERAR e confirmar; fica na auditoria. **Use uma vez, antes de abrir para o público.**
+
+### Play Store
+- **Ícone próprio do app Motorista** (azul-marinho com volante), para não confundir com o do passageiro.
+- `extras/play-store/`: textos prontos das duas fichas (`ficha-passageiro.md`, `ficha-motorista.md`), imagem de destaque e ícone 512 de cada app, modelos de `twa-manifest` (Bubblewrap) e do `assetlinks.json`.
+
+### Testes
+`tests/v11.sql` (PostgreSQL 16: limite de tentativas, veículo travado, zerar, push, corridas esquecidas, RLS), `tests/admin-smoke.mjs` (zerar dados), suíte completa.
+
+### Anotado para depois (risco baixo, não mexi)
+- A senha do aviso push (`PUSH_SEGREDO`) é comparada sem tempo constante: aceitável, mas pode trocar por comparação segura.
+- Cada motorista pode "finalizar" uma corrida logo depois de iniciar e aumentar o contador de corridas dele. O contador só aparece no perfil; vale monitorar no painel.

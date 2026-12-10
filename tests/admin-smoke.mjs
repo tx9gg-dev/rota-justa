@@ -95,6 +95,11 @@ assert.deepEqual(imp.p_linhas.map((l) => [l.rua, l.numero]), [['Rua Ramiro da Si
 // arquivo de outra cidade: avisa, não importa nada
 await p.selectOption('#end-cidade', 'Maringá'); await p.setInputFiles('#end-arq', join(aqui, 'cnefe-exemplo.zip')); await p.click('[data-act=end-importar]');
 await p.waitForFunction(() => /outra cidade/.test(document.querySelector('#end-msg')?.textContent || ''), null, { timeout: 8000 });
+// zerar dados de teste: exige digitar ZERAR; só depois chama o banco
+await p.click('[data-t=config]'); await p.click('[data-act=zerar-dados]'); await p.waitForTimeout(150);
+assert.equal((await p.evaluate(() => window.__calls)).filter((c) => c.rpc === 'admin_zerar_dados_teste').length, 0, 'sem digitar ZERAR não chama');
+await p.fill('#zr-txt', 'zerar'); await p.check('#zr-den'); await p.click('[data-act=zerar-dados]'); await p.waitForTimeout(250);
+assert.deepEqual((await p.evaluate(() => window.__calls)).find((c) => c.rpc === 'admin_zerar_dados_teste').a, { p_confirma: 'ZERAR', p_denuncias: true });
 assert.deepEqual(erros, []);
 // 3. não admin é barrado
 ({ p, erros } = await abrir('passageiro'));

@@ -1,0 +1,41 @@
+{
+  "host": "SEU-DOMINIO",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0B5F63",
+  "themeColorDark": "#0B5F63",
+  "navigationColor": "#0B5F63",
+  "navigationColorDark": "#0B5F63",
+  "navigationDividerColor": "#0B5F63",
+  "navigationDividerColorDark": "#0B5F63",
+  "backgroundColor": "#FFF6EE",
+  "enableNotifications": true,
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "splashScreenFadeOutDuration": 300,
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
+  "shortcuts": [],
+  "minSdkVersion": 23,
+  "generatorApp": "bubblewrap-cli",
+  "retainedBundles": [],
+  "packageId": "br.com.SEUSITE.rotajusta.motorista",
+  "name": "Rota Justa Motorista",
+  "launcherName": "RJ Motorista",
+  "startUrl": "/motorista/",
+  "iconUrl": "https://SEU-DOMINIO/icons/motorista-512.png",
+  "maskableIconUrl": "https://SEU-DOMINIO/icons/motorista-maskable-512.png",
+  "webManifestUrl": "https://SEU-DOMINIO/motorista/manifest.webmanifest",
+  "fullScopeUrl": "https://SEU-DOMINIO/motorista/"
+}
