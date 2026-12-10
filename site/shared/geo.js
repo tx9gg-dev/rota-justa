@@ -204,7 +204,15 @@ function juntar(daBase, osm, q, perto = null) {
     if (!ja) { vistos.push(r); unicos.push(r); }
   }
   const grupo = (r) => peso(r, temNumero);
-  return unicos.sort((a, b) => grupo(a) - grupo(b) || (perto ? hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng]) : 0)).slice(0, 8);
+  const ord = unicos.sort((a, b) => grupo(a) - grupo(b) || (perto ? hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng]) : 0));
+  // Digitou rua + número e achei esse endereço: mostra só ele (nada de outras ruas, escolas e lugares parecidos).
+  // Casa exata primeiro; se não há exata, só as aproximadas.
+  const fortes = ord.filter((r) => grupo(r) <= 2);
+  if (temNumero && fortes.length) {
+    const exatas = fortes.filter((r) => grupo(r) <= 1);
+    return (exatas.length ? exatas : fortes).slice(0, 3);
+  }
+  return ord.slice(0, 8);
 }
 function peso(r, temNumero) {
   const comNumero = /,\s*\d/.test(r.nome);

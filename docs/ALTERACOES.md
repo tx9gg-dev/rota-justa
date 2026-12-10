@@ -86,3 +86,7 @@
 - `site/shared/cnefe.js`: leitor de ZIP/CSV do IBGE (sem biblioteca), usado pelo painel e pelo script de terminal (que ficou opcional).
 - Testes: `tests/v9.sql` (Postgres 16), `tests/admin-smoke.mjs` (ZIP de exemplo `tests/cnefe-exemplo.zip`), `tests/unit.mjs`.
 - `docs/ENDERECOS.md` reescrito para o passo a passo sem terminal.
+
+## v10.7 (busca mais limpa)
+- Digitou **rua + número** e o endereço foi achado (OpenStreetMap ou base do IBGE): a lista mostra **só esse endereço** (no máximo 3, se a mesma rua existir em mais de uma cidade). Antes aparecia também outras ruas, escolas e lugares parecidos. Se só houver posição aproximada, mostra só as aproximadas. Sem número, ou sem achar o endereço, a lista continua com várias opções.
+- Teste: `tests/unit.mjs` (final).

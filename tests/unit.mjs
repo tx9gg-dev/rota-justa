@@ -119,3 +119,24 @@ console.log('OK: todos os testes passaram');
   assert.equal(imp.linhaParaEndereco(['66', '-23,6001', '-51,6458', 'CENTRO', 'RUA', '', 'DAS FLORES'], ix, ctx).lat, -23.6001, 'vírgula decimal');
   console.log('OK: busca por número (base IBGE) e importação');
 }
+
+// v10.7: rua + número achados => só esse endereço na lista
+{
+  const geo = await import('../site/shared/geo.js');
+  geo.setBaseEnderecos(async () => [{ nome: 'Rua Ramiro da Silva Rocha, 66', bairro: 'Centro', cidade: 'Jandaia do Sul', lat: -23.6001, lng: -51.6458, aprox: false }]);
+  const osm = [
+    { lat: '-23.601', lon: '-51.647', class: 'highway', type: 'residential', display_name: 'a', address: { road: 'Rua Capitão Francisco da Rocha', city: 'Jandaia do Sul' } },
+    { lat: '-23.602', lon: '-51.648', class: 'highway', type: 'residential', display_name: 'b', address: { road: 'Rua Neuza Rocha', city: 'Jandaia do Sul' } },
+    { lat: '-23.603', lon: '-51.649', class: 'amenity', type: 'school', name: 'Escola Elfrida', display_name: 'c', address: { road: 'Rua Silva', city: 'Jandaia do Sul' } },
+  ];
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => (String(u).includes('photon') ? { features: [] } : osm) });
+  const r = await geo.buscarLugares('Rua Ramiro da Silva Rocha, 66', { perto: [-23.6, -51.65] });
+  assert.equal(r.length, 1, 'só o endereço pesquisado: ' + r.map((x) => x.nome).join(' | '));
+  assert.equal(r[0].nome, 'Rua Ramiro da Silva Rocha, 66'); assert.equal(r[0].aprox, false);
+  // sem número digitado: continua mostrando várias opções
+  geo.setBaseEnderecos(async () => []);
+  const r2 = await geo.buscarLugares('Rua Rocha', { perto: [-23.6, -51.65] });
+  assert.ok(r2.length >= 2, 'sem número mostra as opções: ' + r2.length);
+  geo.setBaseEnderecos(null);
+  console.log('OK: rua + número mostra só o endereço pesquisado');
+}
