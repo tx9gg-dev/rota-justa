@@ -79,3 +79,10 @@
 - Testes: `tests/v8.sql` (rodado em PostgreSQL 16 real junto com a suíte de segurança, v5, v6), `tests/unit.mjs` (separar rua/número, juntar fontes, script), `tests/hub-folha.mjs` G. Também corrigido `tests/seguranca.sql` (Maringá centro = 76 desde o v7).
 - **Não testado**: o CSV real do IBGE (sem acesso ao site daqui), celular real, Supabase real.
 - Pendente para você: rodar `v7.sql` e `v8.sql`, baixar o CSV do IBGE e importar as cidades (docs/ENDERECOS.md).
+
+## v10.6 (importar endereços pelo painel, sem terminal)
+- **Aba "Endereços" no painel admin**: escolhe a cidade, envia o ZIP do IBGE (sem descompactar), o navegador lê, filtra as casas com número e manda para o banco em lotes. Mostra quanto já foi importado por cidade. Avisa se o ZIP for de outra cidade ou tiver colunas desconhecidas.
+- `supabase/v9.sql`: `admin_importar_enderecos` e `admin_contar_enderecos` (só administrador, com auditoria).
+- `site/shared/cnefe.js`: leitor de ZIP/CSV do IBGE (sem biblioteca), usado pelo painel e pelo script de terminal (que ficou opcional).
+- Testes: `tests/v9.sql` (Postgres 16), `tests/admin-smoke.mjs` (ZIP de exemplo `tests/cnefe-exemplo.zip`), `tests/unit.mjs`.
+- `docs/ENDERECOS.md` reescrito para o passo a passo sem terminal.

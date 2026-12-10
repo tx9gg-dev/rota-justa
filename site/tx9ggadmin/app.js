@@ -1,6 +1,8 @@
 import { sb, configured } from '../shared/supabase.js';
 import { $, esc, toast, avatar, ouvir, brl, fmtData, LOGO } from '../shared/ui.js';
 import { digits, formatCpf } from '../shared/cpf.js';
+import { lerEnderecos } from '../shared/cnefe.js';
+import { CIDADE_BASE, CENTER } from '../shared/config.js';
 import { carregarConfig, aplicarTema, PRESETS, coresDe } from '../shared/tema.js';
 
 const app = $('#app');
@@ -9,7 +11,7 @@ const vencido = (d) => d && new Date(d + 'T23:59:59') < new Date();
 const ST = { pendente: 'Pendente', aprovado: 'Aprovado', suspenso: 'Suspenso', reprovado: 'Reprovado' };
 const DOCS = [['doc_cnh', 'CNH'], ['doc_crlv', 'Documento do carro'], ['doc_seguro', 'Seguro'], ['doc_antecedentes', 'Antecedentes'], ['doc_selfie', 'Selfie']];
 
-const S = { auditoria: [], ajuste: null, mfa: false, tab: 'motoristas', filtro: 'pendente', mots: [], corridas: [], tarifas: [], metricas: [], usuarios: [], denuncias: [], numeros: null, busca: '', cfg: {}, erro: '' };
+const S = { auditoria: [], ajuste: null, mfa: false, tab: 'motoristas', filtro: 'pendente', mots: [], corridas: [], tarifas: [], metricas: [], usuarios: [], denuncias: [], numeros: null, endCont: null, endBusy: false, endMsg: '', busca: '', cfg: {}, erro: '' };
 const semEmailFalso = (e) => (String(e || '').endsWith('@cpf.rotajusta.app') ? '(sem e-mail)' : e || '—');
 
 function telaLogin(msg = '') {
@@ -122,6 +124,57 @@ function viewTarifas() {
    <td><button class="linkbtn" data-act="salvar-tarifa" data-cidade="${esc(t.cidade)}">Salvar</button></td></tr>`).join('')}</table></div>`;
 }
 
+
+// ---------- Endereços do IBGE (achar a casa pelo número) ----------
+function cidadesEnd() {
+  const l = S.tarifas.map((t) => ({ cidade: t.cidade, lat: +t.lat, lng: +t.lng }));
+  if (!l.some((c) => c.cidade === CIDADE_BASE)) l.unshift({ cidade: CIDADE_BASE, lat: CENTER[0], lng: CENTER[1] });
+  return l;
+}
+function viewEnderecos() {
+  const cont = S.endCont;
+  const tot = (c) => (cont ? (cont.find((x) => x.cidade === c) || { total: 0 }).total : null);
+  return `<div class="card"><b>Achar a casa pelo número</b>
+    <p class="hint" style="margin:6px 0 12px">Envie aqui o arquivo da cidade que você baixou do IBGE (o <b>.zip</b> mesmo, não precisa abrir). O painel lê, separa as casas com número e guarda no banco. Pode repetir quando quiser: a cidade é substituída.</p>
+    <label class="field"><span>Cidade do arquivo</span><select id="end-cidade">${cidadesEnd().map((c) => `<option>${esc(c.cidade)}</option>`).join('')}</select></label>
+    <label class="field"><span>Arquivo do IBGE (.zip ou .csv)</span><input id="end-arq" type="file" accept=".zip,.csv,.txt"></label>
+    <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input id="end-latin" type="checkbox"> <span class="hint" style="margin:0">Marque só se os acentos aparecerem quebrados depois</span></label>
+    <button class="btn" data-act="end-importar" ${S.endBusy ? 'disabled' : ''}>${S.endBusy ? 'Importando...' : 'Importar endereços'}</button>
+    <div id="end-msg" class="hint" style="margin-top:10px">${esc(S.endMsg)}</div></div>
+  <div class="card"><b>Já importado</b>
+    <table class="tbl"><tr><th>Cidade</th><th>Endereços</th></tr>
+    ${cidadesEnd().map((c) => `<tr><td>${esc(c.cidade)}</td><td>${tot(c.cidade) === null ? '…' : tot(c.cidade) || '<span style="color:var(--muted)">nada ainda</span>'}</td></tr>`).join('')}</table></div>`;
+}
+async function carregarContagemEnd() {
+  const { data, error } = await sb.rpc('admin_contar_enderecos');
+  if (error) { S.endMsg = error.message.includes('admin_contar') ? 'Falta rodar o v8.sql e o v9.sql no Supabase.' : 'Erro: ' + error.message; S.endCont = []; }
+  else S.endCont = (data || []).map((x) => ({ cidade: x.cidade, total: Number(x.total) }));
+}
+async function importarEnderecos() {
+  const cidade = $('#end-cidade').value, arq = $('#end-arq').files[0], latin1 = $('#end-latin').checked;
+  const msg = (t) => { S.endMsg = t; const m = $('#end-msg'); if (m) m.textContent = t; };
+  if (!arq) return toast('Escolha o arquivo do IBGE primeiro.');
+  const c = cidadesEnd().find((x) => x.cidade === cidade);
+  S.endBusy = true; desenhar(); msg('Lendo o arquivo...');
+  try {
+    const { enderecos, lidas } = await lerEnderecos(arq, { cidade, lat0: c.lat, lng0: c.lng, raio: 30, latin1, aoProgredir: (n, g) => msg(`Lendo o arquivo... ${n.toLocaleString('pt-BR')} linhas, ${g.toLocaleString('pt-BR')} casas com número`) });
+    if (!enderecos.length) { msg(`Não achei nenhuma casa com número perto de ${cidade} (${lidas.toLocaleString('pt-BR')} linhas lidas). Esse arquivo parece ser de outra cidade.`); return; }
+    let feitos = 0;
+    for (let i = 0; i < enderecos.length; i += 4000) {
+      const lote = enderecos.slice(i, i + 4000).map(({ bairro, rua, rua_norm, numero, lat, lng }) => ({ bairro, rua, rua_norm, numero, lat, lng }));
+      const { data, error } = await sb.rpc('admin_importar_enderecos', { p_cidade: cidade, p_apagar: i === 0, p_linhas: lote });
+      if (error) throw error;
+      feitos += Number(data) || 0;
+      msg(`Enviando... ${feitos.toLocaleString('pt-BR')} de ${enderecos.length.toLocaleString('pt-BR')}`);
+    }
+    await carregarContagemEnd();
+    msg(`Pronto! ${feitos.toLocaleString('pt-BR')} endereços de ${cidade} foram guardados. Já pode testar no app.`);
+  } catch (e) {
+    if (e.colunas) msg('O arquivo tem um formato que eu não conheço. Me mande esta lista de colunas: ' + e.colunas.join(' | '));
+    else msg(String(e.message || e).includes('admin_importar') ? 'Falta rodar o v8.sql e o v9.sql no Supabase.' : 'Erro: ' + (e.message || e));
+  } finally { S.endBusy = false; desenhar(); }
+}
+
 function viewUsuarios() {
   const q = S.busca.toLowerCase();
   const lista = S.usuarios.filter((u) => !q || String(u.nome).toLowerCase().includes(q) || digits(u.priv.cpf).includes(digits(q) || 'x') || String(u.priv.telefone || '').includes(digits(q) || 'x')).slice(0, 60);
@@ -202,8 +255,8 @@ function desenhar() {
   app.innerHTML = `<div class="wrap">
     <div class="bar"><h1>Rota Justa · Admin</h1><div><button data-act="atualizar">Atualizar</button> &nbsp; <button data-act="sair">Sair</button></div></div>
     ${S.erro ? `<div class="err">${esc(S.erro)}</div>` : ''}
-    <div class="tabs">${[['motoristas', 'Motoristas'], ['corridas', 'Corridas'], ['usuarios', 'Usuários'], ['denuncias', 'Denúncias' + (S.denuncias.filter((d) => d.status === 'aberta').length ? ' (' + S.denuncias.filter((d) => d.status === 'aberta').length + ')' : '')], ['numeros', 'Números'], ['tarifas', 'Tarifas'], ['config', 'Ajustes']].map(([k, t]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${t}</button>`).join('')}</div>
-    ${{ motoristas: viewMot, corridas: viewCorridas, usuarios: viewUsuarios, denuncias: viewDenuncias, numeros: viewNumeros, tarifas: viewTarifas, config: viewConfig }[S.tab]()}
+    <div class="tabs">${[['motoristas', 'Motoristas'], ['corridas', 'Corridas'], ['usuarios', 'Usuários'], ['denuncias', 'Denúncias' + (S.denuncias.filter((d) => d.status === 'aberta').length ? ' (' + S.denuncias.filter((d) => d.status === 'aberta').length + ')' : '')], ['numeros', 'Números'], ['tarifas', 'Tarifas'], ['enderecos', 'Endereços'], ['config', 'Ajustes']].map(([k, t]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${t}</button>`).join('')}</div>
+    ${{ motoristas: viewMot, corridas: viewCorridas, usuarios: viewUsuarios, denuncias: viewDenuncias, numeros: viewNumeros, tarifas: viewTarifas, enderecos: viewEnderecos, config: viewConfig }[S.tab]()}
   </div>`;
   scrollTo(0, y);
 }
@@ -260,7 +313,10 @@ ouvir(app, async (act, ds, el, ev) => {
     try { localStorage.setItem('rj-config', JSON.stringify(S.cfg)); } catch (e) { /* ignora */ }
     toast('Configurações salvas. Os apps atualizam na próxima abertura.', 5000);
     desenhar();
-  } else if (act === 'tab') { S.tab = ds.t; desenhar(); }
+  } else if (act === 'tab') {
+    S.tab = ds.t; desenhar();
+    if (ds.t === 'enderecos' && !S.endCont) { await carregarContagemEnd(); desenhar(); }
+  } else if (act === 'end-importar') { importarEnderecos(); }
   else if (act === 'filtro') { S.filtro = ds.f; desenhar(); }
   else if (act === 'atualizar') { await carregar(); desenhar(); toast('Atualizado.'); }
   else if (act === 'sair') { await sb.auth.signOut(); telaLogin(); }

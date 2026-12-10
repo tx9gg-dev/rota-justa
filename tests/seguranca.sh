@@ -10,5 +10,6 @@ for f in schema admin v3 v4; do psql -q -v ON_ERROR_STOP=1 -f $d/supabase/$f.sql
 psql -q -v ON_ERROR_STOP=1 -f $d/tests/seguranca.sql 2>&1 | grep -E "SEGURANCA OK|ERROR|assert"
 psql -q -v ON_ERROR_STOP=1 -f $d/supabase/v5.sql >/dev/null 2>&1; psql -q -f $d/tests/v5.sql 2>&1 | grep -E "V5 OK|ERROR"
 psql -q -v ON_ERROR_STOP=1 -f $d/supabase/v6.sql >/dev/null 2>&1; psql -q -f $d/tests/v6.sql 2>&1 | grep -E "V6 OK|ERROR"
-for f in v7 v8; do psql -q -v ON_ERROR_STOP=1 -f $d/supabase/$f.sql >/dev/null 2>&1; done
+for f in v7 v8 v9; do psql -q -v ON_ERROR_STOP=1 -f $d/supabase/$f.sql >/dev/null 2>&1; done
 psql -q -f $d/tests/v8.sql 2>&1 | grep -E "V8 OK|ERROR"
+psql -q -f $d/tests/v9.sql 2>&1 | grep -E "V9 OK|ERROR"

@@ -26,7 +26,7 @@ const T = {
   motoristas_docs: [{ id: 'm1', cnh_numero: '123', cnh_validade: '2020-01-01', cnh_ear: false, seguro_app_validade: '2027-01-01', doc_cnh: 'm1/cnh.jpg', doc_crlv: 'm1/crlv.jpg' }],
   corridas: [{ id: 'c1', passageiro_id: 'p1', motorista_id: 'm2', status: 'finalizada', preco: 103, criado_em: '2026-12-04T12:00:00Z' }],
   config_app: [{ id: 1, nome: 'Rota Justa', tema: 'turquesa', cor1: null, cor2: null, whatsapp: null, aviso: null }],
-  tarifas_cidades: [{ cidade: 'Maringá', base: 95, raio_km: 8, km_extra: 2.2, ativa: true }],
+  tarifas_cidades: [{ cidade: 'Maringá', lat: -23.4205, lng: -51.9331, base: 95, raio_km: 8, km_extra: 2.2, ativa: true }],
 };
 export function createClient() {
   window.__calls = [];
@@ -37,7 +37,7 @@ export function createClient() {
       let d = T[t] || []; if (q.single) d = t === 'profiles' ? { role } : d[0];
       return Promise.resolve({ data: d, error: null }).then(res, rej); } }; return b; };
   return { auth: { getSession: async () => ({ data: { session: { user: { id: 'a1' } } } }), signOut: async () => ({}), signInWithPassword: async () => ({ error: null }) },
-    from: builder, rpc: async (n, a) => { window.__calls.push({ rpc: n, a }); if (n === 'admin_denuncias') return { data: [{ id: 'd1', criado_em: new Date().toISOString(), status: 'aberta', motivo: 'Direção perigosa', texto: 'Passou no sinal vermelho', resposta: null, de_nome: 'Ana Passageira', contra_id: 'u9', contra_nome: 'Carlos Motorista', contra_role: 'motorista', contra_bloqueado: false }], error: null };
+    from: builder, rpc: async (n, a) => { window.__calls.push({ rpc: n, a }); if (n === 'admin_contar_enderecos') return { data: [{ cidade: 'Jandaia do Sul', total: 7 }], error: null }; if (n === 'admin_importar_enderecos') return { data: a.p_linhas.length, error: null }; if (n === 'admin_denuncias') return { data: [{ id: 'd1', criado_em: new Date().toISOString(), status: 'aberta', motivo: 'Direção perigosa', texto: 'Passou no sinal vermelho', resposta: null, de_nome: 'Ana Passageira', contra_id: 'u9', contra_nome: 'Carlos Motorista', contra_role: 'motorista', contra_bloqueado: false }], error: null };
     if (n === 'admin_numeros') return { data: { totais: { corridas: 5, finalizadas: 3, canceladas: 1, faturamento: 120, motoristas_online: 2, denuncias_abertas: 1 }, por_dia: [{ dia: '2026-12-08', corridas: 5, finalizadas: 3, faturamento: 120 }], por_hora: [{ hora: 20, corridas: 4 }, { hora: 8, corridas: 1 }], top_motoristas: [{ nome: 'Pedro Aprovado', corridas: 3, faturamento: 120 }] }, error: null };
     return { data: n === 'admin_metricas_cidades' ? [{ cidade: 'Maringá', corridas: 3, finalizadas: 2, canceladas: 1, faturamento: 206, ticket: 103, km_medio: 20 }] : true, error: null }; },
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' }, error: null }) }) } };
@@ -83,6 +83,18 @@ assert.equal(cfgUpd.tema, 'roxo'); assert.equal(cfgUpd.nome, 'Meu App'); assert.
 await p.screenshot({ path: join(aqui, '..', '.tmp-smoke', 'admin-config.png'), fullPage: true });
 await p.click('[data-t=tarifas]'); await p.fill('[data-k=base]', '100'); await p.click('[data-act=salvar-tarifa]'); await p.waitForTimeout(100);
 assert.equal((await p.evaluate(() => window.__calls)).find((c) => c.t === 'tarifas_cidades').u.base, 100);
+// endereços do IBGE: envia o .zip, o painel lê e manda para o banco
+await p.click('[data-t=enderecos]'); await p.waitForSelector('#end-arq');
+assert.match(await p.textContent('#app'), /Jandaia do Sul[\s\S]*7/);
+await p.setInputFiles('#end-arq', join(aqui, 'cnefe-exemplo.zip'));
+await p.click('[data-act=end-importar]');
+await p.waitForFunction(() => /Pronto!/.test(document.querySelector('#end-msg')?.textContent || ''), null, { timeout: 8000 });
+const imp = (await p.evaluate(() => window.__calls)).find((c) => c.rpc === 'admin_importar_enderecos').a;
+assert.equal(imp.p_cidade, 'Jandaia do Sul'); assert.equal(imp.p_apagar, true); assert.equal(imp.p_linhas.length, 2);
+assert.deepEqual(imp.p_linhas.map((l) => [l.rua, l.numero]), [['Rua Ramiro da Silva Rocha', 66], ['Avenida Doutor João XXIII', 1250]]);
+// arquivo de outra cidade: avisa, não importa nada
+await p.selectOption('#end-cidade', 'Maringá'); await p.setInputFiles('#end-arq', join(aqui, 'cnefe-exemplo.zip')); await p.click('[data-act=end-importar]');
+await p.waitForFunction(() => /outra cidade/.test(document.querySelector('#end-msg')?.textContent || ''), null, { timeout: 8000 });
 assert.deepEqual(erros, []);
 // 3. não admin é barrado
 ({ p, erros } = await abrir('passageiro'));

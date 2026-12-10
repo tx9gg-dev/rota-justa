@@ -108,7 +108,7 @@ console.log('OK: todos os testes passaram');
   assert.equal(r2.length, 1); assert.equal(r2[0].semNumero, true);
   geo.setBaseEnderecos(null);
 
-  const imp = await import('../scripts/importar-cnefe.mjs');
+  const imp = await import('../site/shared/cnefe.js');
   assert.equal(imp.bonito('RAMIRO DA SILVA ROCHA'), 'Ramiro da Silva Rocha');
   assert.equal(imp.bonito('XV DE NOVEMBRO'), 'XV de Novembro');
   const ix = imp.acharColunas(['NUM_ENDERECO', 'LATITUDE', 'LONGITUDE', 'DSC_LOCALIDADE', 'NOM_TIPO_SEGLOGR', 'NOM_TITULO_SEGLOGR', 'NOM_SEGLOGR']);
