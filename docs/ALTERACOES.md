@@ -122,3 +122,10 @@ Conferido em PostgreSQL 16: todas as tabelas com RLS, nenhuma função aberta ao
 ### Anotado para depois (risco baixo, não mexi)
 - A senha do aviso push (`PUSH_SEGREDO`) é comparada sem tempo constante: aceitável, mas pode trocar por comparação segura.
 - Cada motorista pode "finalizar" uma corrida logo depois de iniciar e aumentar o contador de corridas dele. O contador só aparece no perfil; vale monitorar no painel.
+
+## v11.2 (embarque vazio, você escolhe)
+- **O embarque não vem mais preenchido** com "Minha localização" ou outro endereço. A tela mostra "De onde você sai?" e você escolhe: **Casa, Trabalho ou outro favorito**, digitar o endereço, marcar no mapa ou tocar em "Usar minha localização".
+- Se você escolher o **destino primeiro**, o app pede o embarque e, assim que você escolhe, segue direto para o preço (o destino não se perde). Vale também para "pedir de novo" do histórico.
+- Depois de cada corrida, o embarque volta a ficar vazio.
+- O app **não pede mais a localização do celular ao abrir**: só pede quando você toca em "Usar minha localização" (melhor para a privacidade e para a análise da Play Store).
+- Sem SQL novo (continua o `v11.sql` da v11.1). Testes: `smoke`, `hub-folha` (bloco I novo).

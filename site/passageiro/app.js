@@ -17,6 +17,8 @@ import { htmlExcluir, excluirConta } from '../shared/excluir.js';
 const sheet = $('#sheet');
 const pbtn = $('#pbtn');
 const PAG = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro' };
+// O embarque começa VAZIO: a pessoa escolhe (favorito, endereço, mapa ou "Minha localização"). Nada é preenchido sozinho.
+const ORIGEM_VAZIA = { nome: '', lat: CENTER[0], lng: CENTER[1], semGps: true };
 const ORIGEM_PADRAO = { nome: 'Centro de ' + CIDADE_BASE, lat: CENTER[0], lng: CENTER[1] };
 
 /* preferências do aparelho (Ajustes) */
@@ -32,7 +34,7 @@ const S = {
   eta: null, etaRef: null, motLugar: '', motLugarRef: null,
   outra: false, paraNome: '', compartilhando: false, denMotivo: 'comportamento', denBloq: true, denMsg: '', nBloq: 0,
   tela: 'boot', aba: 'login', uid: null, perfil: null, privado: null, tarifas: TARIFAS_PADRAO,
-  origem: { nome: 'Minha localização', lat: CENTER[0], lng: CENTER[1], semGps: true }, voltarOrigem: 'home', aba2: 'destino', bDest: { msg: '', itens: [] }, cfg: configLocal(),
+  origem: { ...ORIGEM_VAZIA }, destPendente: null, voltarOrigem: 'home', aba2: 'destino', bDest: { msg: '', itens: [] }, cfg: configLocal(),
   cidade: null, destino: null, orc: null, dividida: false, pay: lerPref().pay,
   bOutro: { msg: '', itens: [] }, bRua: { msg: '', itens: [] }, bOrigem: { msg: '', itens: [] },
   rotaPts: null, corrida: null, codigo: null, mot: null, motPerfil: null,
@@ -83,8 +85,9 @@ const TELAS = {
 
   embarque: {
     html: () => `<button class="back" data-act="voltar-origem">‹ Voltar</button><h2>Onde você embarca?</h2>
-      <div class="ai"><input id="qOrigem" placeholder="Buscar endereço de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">${ic('lupa')}</button></div>
+      <div class="ai"><input id="qOrigem" placeholder="Digite o endereço de embarque" autocomplete="off"><button data-act="buscar-origem" aria-label="Buscar">${ic('lupa')}</button></div>
       ${listaLugares(S.bOrigem, 'pick-origem')}
+      ${S.bOrigem.itens.length || S.bOrigem.msg ? '' : blocoFavs('fav-origem')}
       <button class="ghostbtn" data-act="gps">${ic('pino')} Usar minha localização</button>
       <button class="ghostbtn" style="margin-top:0" data-act="marcar-origem">${ic('mapa')} Marcar no mapa</button>`,
   },
@@ -237,7 +240,7 @@ function htmlHome() {
   const dica = (ep === 'inativo' || ep === 'ios-instalar') && !dicaPushNao()
     ? `<div class="note">${ic('sino')} ${ep === 'inativo' ? 'Ative os avisos para saber quando o motorista aceitar e chegar.' : esc(textoPush[ep])} ${ep === 'inativo' ? '<button class="linkbtn" style="margin:0 8px 0 0" data-act="p-push">Ativar</button>' : ''}<button class="linkbtn" style="margin:0" data-act="push-nao">Agora não</button></div>` : '';
   return `<div class="hirow">${S.pref.hub ? '<button class="hub-volta" data-act="inicio" aria-label="Voltar ao início">‹ Início</button>' : `<p class="hi">Oi, ${esc(primeiroNome())}</p>`}${chipBox(true)}<button class="gear" data-act="ajustes" aria-label="Ajustes">${ic('ajustes')}</button></div>${aviso}${dica}
-    <button class="emb" data-act="trocar-origem"><i class="dot"></i><span><small>Embarque</small><b>${S.origem.semGps ? 'Definir meu embarque' : esc(S.origem.nome)}</b></span><u>trocar</u></button>
+    <button class="emb ${S.origem.semGps ? 'vazio' : ''}" data-act="trocar-origem"><i class="dot"></i><span><small>Embarque</small><b>${S.origem.semGps ? 'De onde você sai?' : esc(S.origem.nome)}</b></span><u>${S.origem.semGps ? 'escolher' : 'trocar'}</u></button>
     <div class="ai big"><input id="qDest" placeholder="Para onde vamos?" autocomplete="off"><button data-act="buscar-dest" aria-label="Buscar">${ic('lupa')}</button></div>
     ${listaLugares(S.bDest, 'pick-dest', true)}
     ${S.bDest.itens.length || S.bDest.msg ? '' : blocoFavs()}
@@ -253,10 +256,10 @@ function chipOnline(mini) {
 const chipBox = (mini) => `<div id="chipOn" ${mini ? 'data-mini="1"' : ''}>${chipOnline(mini)}</div>`;
 function pintarChip() { const el = $('#chipOn'); if (el) el.innerHTML = chipOnline(!!el.dataset.mini); }
 
-function blocoFavs() {
+function blocoFavs(acao = 'fav-ir') {
   const ordem = (r) => (/casa|lar/i.test(r) ? 0 : /trabalho|servi|empresa/i.test(r) ? 1 : 2);
   const f = S.favs.map((x, i) => ({ x, i })).sort((p, q) => ordem(p.x.rotulo) - ordem(q.x.rotulo))
-    .map(({ x, i }) => `<button class="fav" data-act="fav-ir" data-i="${i}">${iconeFav(x.rotulo)} ${esc(x.rotulo)}</button>`).join('');
+    .map(({ x, i }) => `<button class="fav" data-act="${acao}" data-i="${i}">${iconeFav(x.rotulo)} ${esc(x.rotulo)}</button>`).join('');
   return `<div class="favs">${f}<button class="fav add" data-act="ajustes">＋ Favorito</button></div>`;
 }
 
@@ -747,7 +750,7 @@ if (sb) {
 }
 
 function escolherDestino(d) {
-  if (S.origem.semGps) { toast('Primeiro defina seu embarque.'); S.voltarOrigem = 'home'; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); pegarGps(); return; }
+  if (S.origem.semGps) { S.destPendente = d; toast('Agora escolha de onde você sai.'); S.voltarOrigem = 'home'; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); return; }
   S.destino = d;
   S.dividida = false;
   orcar();
@@ -841,7 +844,8 @@ async function acao(a, d) {
 
     // embarque
     case 'trocar-origem': S.voltarOrigem = S.tela; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); break;
-    case 'voltar-origem': ir(S.voltarOrigem); break;
+    case 'voltar-origem': S.destPendente = null; ir(S.voltarOrigem); break;
+    case 'fav-origem': { const x = S.favs[+d.i]; if (x) definirOrigem(x.nome, +x.lat, +x.lng); break; }
     case 'embarque-voltar': ir('embarque'); break;
     case 'marcar-origem': ir('mapa-origem'); break;
     case 'buscar-origem': buscar('#qOrigem', S.bOrigem, (q) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng] })); break;
@@ -894,20 +898,15 @@ async function acao(a, d) {
 
 function definirOrigem(nome, lat, lng) {
   S.origem = { nome, lat, lng };
+  if (S.destPendente && S.voltarOrigem === 'home') {   // a pessoa já tinha escolhido o destino: segue direto para o preço
+    const d = S.destPendente; S.destPendente = null; S.bOrigem = { msg: '', itens: [] };
+    atualizarFrota(); escolherDestino(d); return;
+  }
   if (S.voltarOrigem === 'home') S.aba2 = 'destino';
   S.bOrigem = { msg: '', itens: [] };
   ir(S.voltarOrigem);
   atualizarFrota();
   if (S.voltarOrigem === 'confirmar' && S.destino) { orcar(); render(); carregarRota([lat, lng], [S.destino.lat, S.destino.lng]); }
-}
-function gpsSilencioso() {
-  if (!navigator.geolocation || !S.origem.semGps) return;
-  navigator.geolocation.getCurrentPosition((pos) => {
-    if (!S.origem.semGps) return;
-    S.origem = { nome: 'Minha localização', lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5) };
-    if (S.tela === 'home') render();
-    atualizarFrota();
-  }, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
 }
 function pegarGps() {
   if (!navigator.geolocation) return toast('Este navegador não oferece localização.');
@@ -977,7 +976,7 @@ async function concluir() {
 }
 function fimDaCorrida() {
   pararAssinaturas();
-  S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.sos = false; S.eta = null; S.etaRef = null; S.motLugar = ''; S.motLugarRef = null; S.outra = false; S.paraNome = ''; S.compartilhando = false;
+  S.corrida = null; S.mot = null; S.motPerfil = null; S.codigo = null; S.rotaPts = null; S.destino = null; S.origem = { ...ORIGEM_VAZIA }; S.destPendente = null; S.sos = false; S.eta = null; S.etaRef = null; S.motLugar = ''; S.motLugarRef = null; S.outra = false; S.paraNome = ''; S.compartilhando = false;
   atualizarFrota();
   carregarHist();
   ir(telaInicial());
@@ -1140,7 +1139,7 @@ function resetar() {
   pararAssinaturas();
   if (chat) { chat.parar(); chat = null; }
   if (tFrota) { clearInterval(tFrota); tFrota = null; }
-  Object.assign(S, { frota: [], nOnline: null, favs: [], recentes: [], eta: null, etaRef: null, motLugar: '', uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], origem: { ...ORIGEM_PADRAO } });
+  Object.assign(S, { frota: [], nOnline: null, favs: [], recentes: [], eta: null, etaRef: null, motLugar: '', uid: null, perfil: null, privado: null, corrida: null, mot: null, motPerfil: null, codigo: null, destino: null, rotaPts: null, historico: [], origem: { ...ORIGEM_VAZIA }, destPendente: null });
 }
 
 async function iniciarSessao() {
@@ -1175,7 +1174,6 @@ async function iniciarSessao() {
     carregarBloqueios();
     if (estadoPush() === 'ativo') ativarPush(sb, true);
     carregarFavs().then(() => { if (S.tela === 'home' || S.tela === 'inicio') render(); });
-    gpsSilencioso();
     iniciarFrota();
     if (ativas && ativas[0]) {
       S.corrida = ativas[0];

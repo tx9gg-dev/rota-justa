@@ -9,7 +9,7 @@ const comPedido = flag('mockPedidos', 'nao') === 'sim';
 const frotaOn = flag('mockFrota', 'nao') === 'sim';
 const corridaFlag = flag('mockCorrida', 'nao');
 const histFlag = flag('mockHist', 'nao');
-const db = { corrida: null, favs: [] };
+const db = { corrida: null, favs: (() => { try { return localStorage.getItem('mockFavs') === 'sim' ? [{ id: 'f0', rotulo: 'Casa', nome: 'Rua das Flores, 10', lat: -23.601, lng: -51.651, criado_em: '2026-12-01T10:00:00Z' }] : []; } catch (e) { return []; } })() };
 const COR = () => ({ id: 'c9', status: corridaFlag, passageiro_id: 'u1', motorista_id: 'u1', preco: 13.8, pagamento: 'pix', origem_nome: 'Rua Origem', origem_lat: -23.6, origem_lng: -51.64, destino_nome: 'Rua Destino', destino_lat: -23.59, destino_lng: -51.63 });
 const TARIFAS = [
   { cidade: 'Maringá', lat: -23.4205, lng: -51.9331, base: 95, raio_km: 8, km_extra: 2.2, ativa: true },

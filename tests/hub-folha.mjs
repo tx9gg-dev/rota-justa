@@ -57,6 +57,8 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   await p.screenshot({ path: '/tmp/hub-1-inicio.png' });
   // pedir de novo leva direto ao preço
   await p.click('[data-act=pedir-de-novo][data-i="0"]');
+  await p.waitForSelector('[data-act=gps]');                   // embarque não é preenchido sozinho
+  await p.click('[data-act=gps]');
   await p.waitForSelector('#bChamar');
   assert.match(await texto(p, '#sheet'), /Mercado Central/);
   await p.click('[data-act=voltar-destino]');
@@ -204,6 +206,7 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   const rpc = await p.evaluate(() => window.__rpc.find((x) => x.nome === 'buscar_endereco').args);
   assert.deepEqual([rpc.p_rua, rpc.p_numero], ['das flores', 123]);
   await p.click('[data-act=pick-dest]');
+  await p.waitForSelector('[data-act=gps]'); await p.click('[data-act=gps]');   // embarque vazio: escolhe minha localização
   await p.waitForSelector('[data-act=ajustar-ponto]');
   assert.match(await texto(p, '#sheet'), /aproximada/);
   assert.match(await texto(p, '[data-act=ajustar-ponto]'), /Conferir e ajustar/);
@@ -231,5 +234,26 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   await p.waitForFunction(() => (window.__rpc || []).some((x) => x.nome === 'excluir_minha_conta'));
   assert.deepEqual(erros, []);
   console.log('ok H: excluir conta pede confirmação e chama o banco');
+}
+// I: embarque começa vazio; Casa vira embarque; destino escolhido antes continua depois do embarque
+{
+  const { p, erros } = await pagina({ mockFavs: 'sim' });
+  await p.goto(base + '/');
+  await p.waitForSelector('.hub-pedir'); await p.click('[data-act=pedir]');
+  await p.waitForSelector('[data-act=trocar-origem]');
+  assert.match(await texto(p, '#sheet'), /De onde você sai\?/);
+  assert.doesNotMatch(await texto(p, '#sheet'), /Minha localização/);
+  await p.waitForTimeout(500);                                   // nada de GPS automático
+  assert.match(await texto(p, '#sheet'), /De onde você sai\?/);
+  await p.click('[data-act=trocar-origem]');
+  await p.waitForSelector('[data-act=fav-origem]');
+  assert.match(await texto(p, '#sheet'), /Casa/);
+  await p.click('[data-act=fav-origem]');
+  await p.waitForSelector('[data-act=trocar-origem]');
+  assert.match(await texto(p, '#sheet'), /Rua das Flores, 10/);
+  await p.click('[data-act=fav-ir][data-i="0"]');                // Casa como destino: preço direto, com embarque já escolhido
+  await p.waitForSelector('#bChamar');
+  assert.deepEqual(erros, []);
+  console.log('ok I: embarque começa vazio e você escolhe (favorito, endereço, mapa ou minha localização)');
 }
 await b.close(); srv.close();

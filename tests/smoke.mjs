@@ -86,7 +86,7 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   await p.waitForSelector('[data-act=trocar-origem]');
   const home = await texto(p, '#sheet');
   assert.doesNotMatch(home, /Atalho fácil|escolha a cidade|Centro de/, 'tela inicial limpa, sem Centro automático');
-  assert.match(home, /Embarque/); assert.match(home, /Minha localização/);
+  assert.match(home, /Embarque/); assert.match(home, /De onde você sai\?/); assert.doesNotMatch(home, /Minha localização/, 'embarque começa vazio');
   await p.click('[data-act=trocar-origem]');
   assert.ok(await p.locator('[data-act=gps]').count()); assert.ok(await p.locator('[data-act=marcar-origem]').count());
   assert.equal(await p.locator('[data-act=origem-padrao]').count(), 0, 'sem opção Centro');
@@ -100,6 +100,9 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   const longe = Number(linhas[iLonge].match(/R\$ ?(\d+)/)[1]);
   assert.ok(longe > 95, 'rua longe deve custar mais que ' + 95 + ', veio ' + longe);
   await p.click(`[data-act=pick-dest][data-i="${iLonge}"]`);
+  await p.waitForSelector('[data-act=gps]');                   // sem embarque: pede para escolher, guardando o destino
+  assert.match(await texto(p, '#sheet'), /Onde você embarca/);
+  await p.click('[data-act=gps]'); await p.waitForSelector('#bChamar');
   const conf = await texto(p, '#sheet');
   assert.match(conf, /km além do raio/);
   assert.ok(await p.locator('a[href*="google.com/maps/dir"]').count(), 'link para o Google Maps');

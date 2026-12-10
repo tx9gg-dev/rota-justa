@@ -472,3 +472,7 @@ button .i,a .i{pointer-events:none}
 .hub-add{display:block;text-align:center;line-height:1.35}.hub-add .i{margin-right:4px}
 .hub-pedir .lupa{display:grid;place-items:center;font-size:0;color:#fff}
 .ai button .i{width:20px;height:20px}
+
+/* v11.1: embarque vazio até a pessoa escolher */
+.emb.vazio b{color:var(--muted);font-weight:600}
+.emb.vazio .dot{background:transparent;border:2px solid var(--coral);box-shadow:none}
