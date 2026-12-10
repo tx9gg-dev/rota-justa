@@ -35,7 +35,7 @@ async function pagina(flags = {}) {
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(e.message));
-  await p.addInitScript((f) => Object.entries(f).forEach(([k, v]) => localStorage.setItem(k, v)), flags);
+  await p.addInitScript((f) => Object.entries(f).forEach(([k, v]) => { if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }), { 'rj-intro': '1', ...flags });
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
   await p.route('**/cdnjs.cloudflare.com/**', (r) => r.abort());
   await p.route('**/router.project-osrm.org/**', (r) => r.abort());
@@ -135,5 +135,59 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   await p.screenshot({ path: '/tmp/escuro-1.png', clip: { x: 0, y: 0, width: 400, height: 120 } });
   assert.deepEqual(erros, []);
   console.log('ok C: nome Rota Justa legível no tema escuro');
+}
+// D. introdução de 3 telas: só na primeira vez
+{
+  const { p, erros } = await pagina({ 'rj-intro': '0' });
+  await p.goto(base + '/');
+  await p.waitForSelector('#intro');
+  assert.match(await texto(p, '#intro'), /Preço fechado/);
+  await p.screenshot({ path: '/tmp/intro-1.png' });
+  await p.click('.intro-prox'); assert.match(await texto(p, '#intro'), /Acompanhe o carro/);
+  await p.click('.intro-prox'); assert.match(await texto(p, '#intro'), /Pague direto ao motorista/);
+  assert.match(await texto(p, '.intro-prox'), /Começar/);
+  await p.click('.intro-prox'); await p.waitForTimeout(400);
+  assert.equal(await p.locator('#intro').count(), 0);
+  assert.equal(await p.evaluate(() => localStorage.getItem('rj-intro')), '1');
+  await p.reload(); await p.waitForSelector('.hub-pedir');
+  assert.equal(await p.locator('#intro').count(), 0, 'não aparece de novo');
+  assert.deepEqual(erros, []);
+  console.log('ok D: introdução de 3 telas, só na primeira vez');
+}
+
+// E. motorista: pedido em cartão grande e corrida em andamento
+{
+  const { p, erros } = await pagina({ mockRole: 'motorista', mockMot: 'aprovado', mockOnline: 'sim', mockPedidos: 'sim' });
+  await p.goto(base + '/motorista/');
+  await p.waitForSelector('.req2');
+  assert.ok(await p.locator('.req2 .big').count() && await p.locator('.btn.grande[data-act=aceitar]').count());
+  const alt = await p.locator('.btn.grande[data-act=aceitar]').boundingBox();
+  assert.ok(alt.height >= 56, 'botão grande para usar dirigindo: ' + alt.height);
+  await p.screenshot({ path: '/tmp/motorista-pedido.png' });
+  assert.deepEqual(erros, []);
+  const q = await pagina({ mockRole: 'motorista', mockMot: 'aprovado', mockOnline: 'sim', mockCorrida: 'chegou' });
+  await q.p.goto(base + '/motorista/');
+  await q.p.waitForSelector('.btn.grande[data-act=iniciar]');
+  await q.p.screenshot({ path: '/tmp/motorista-corrida.png' });
+  assert.deepEqual(q.erros, []);
+  console.log('ok E: motorista com cartão de pedido e botões grandes');
+}
+
+// F. texto grande e vibração em Ajustes
+{
+  const { p, erros } = await pagina({ 'rj-pref': JSON.stringify({ hub: false }) });
+  await p.goto(base + '/');
+  await p.waitForSelector('[data-act=trocar-origem]');
+  const antes = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#sheet')).zoom || 1));
+  await p.click('[data-act=ajustes]'); await p.waitForSelector('[data-act=p-fonte]');
+  await p.click('[data-act=p-fonte]');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.fonte), 'grande');
+  const depois = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#sheet')).zoom || 1));
+  assert.ok(depois > antes, 'texto maior: ' + antes + ' -> ' + depois);
+  await p.click('[data-act=p-vibrar]');
+  assert.equal(await p.evaluate(() => localStorage.getItem('rj-vibrar')), '0');
+  await p.reload(); assert.equal(await p.evaluate(() => document.documentElement.dataset.fonte), 'grande', 'lembra a escolha');
+  assert.deepEqual(erros, []);
+  console.log('ok F: texto grande e vibração');
 }
 await b.close(); srv.close();

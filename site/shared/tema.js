@@ -74,3 +74,11 @@ export async function carregarConfig(sb) {
 }
 
 aplicarTema(configLocal());
+
+/* tamanho do texto: normal ou grande (guardado neste aparelho) */
+export function lerFonte() { try { return localStorage.getItem('rj-fonte') === 'grande'; } catch (e) { return false; } }
+export function setFonte(v) {
+  try { localStorage.setItem('rj-fonte', v ? 'grande' : 'normal'); } catch (e) { /* ignora */ }
+  document.documentElement.dataset.fonte = v ? 'grande' : 'normal';
+}
+if (typeof document !== 'undefined') document.documentElement.dataset.fonte = lerFonte() ? 'grande' : 'normal';

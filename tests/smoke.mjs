@@ -37,7 +37,7 @@ async function pagina(flags = {}) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(e.message));
   p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) erros.push('CSP: ' + m.text()); });
-  await p.addInitScript((f) => Object.entries(f).forEach(([k, v]) => localStorage.setItem(k, v)), flags);
+  await p.addInitScript((f) => Object.entries(f).forEach(([k, v]) => localStorage.setItem(k, v)), { 'rj-intro': '1', ...flags });
   await p.route('**/@supabase/supabase-js**', (r) => r.fulfill({ contentType: 'text/javascript', body: mock }));
   await p.route('**/cdnjs.cloudflare.com/**', (r) => r.abort());
   await p.route('**/router.project-osrm.org/**', (r) => r.abort());
@@ -233,8 +233,10 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   const { p, erros } = await pagina({ mockCorrida: 'aceita', mockMot: 'aprovado' });
   await p.route('**/router.project-osrm.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [{ distance: 1800, duration: 420, geometry: { coordinates: [[-51.65, -23.61], [-51.64, -23.6]] }, legs: [{ steps: [] }] }] }) }));
   await p.goto(base + '/');
-  await p.waitForSelector('#etaBox .eta strong');
-  assert.match(await texto(p, '#etaBox'), /7 min.*Chega até você.*1,8 km/);
+  await p.waitForSelector('#etaBox .eta2 strong');
+  assert.match(await texto(p, '#etaBox'), /7 min.*chega às.*1,8 km.*de você/);
+  assert.ok(await p.locator('.placa-br').count() && await p.locator('.mot-card').count(), 'cartão do motorista com a placa em destaque');
+  await p.screenshot({ path: '/tmp/corrida-aceita.png' });
   assert.deepEqual(erros, []);
   console.log('ok 9: passageiro vê o tempo até o motorista chegar');
 }

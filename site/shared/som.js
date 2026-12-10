@@ -49,7 +49,9 @@ function nota(freqs, t0, dur, vol = 0.25) {
   });
 }
 
-const vibrar = (padrao) => { try { if (navigator.vibrate) navigator.vibrate(padrao); } catch (e) { /* ignora */ } };
+export const vibracaoLigada = () => { try { return localStorage.getItem('rj-vibrar') !== '0'; } catch (e) { return true; } };
+export const setVibracao = (v) => { try { localStorage.setItem('rj-vibrar', v ? '1' : '0'); } catch (e) { /* ignora */ } };
+const vibrar = (padrao) => { try { if (navigator.vibrate && (padrao === 0 || vibracaoLigada())) navigator.vibrate(padrao); } catch (e) { /* ignora */ } };
 
 // toque de telefone: dois toques de 0,4 s, a cada 3 s
 function ciclo() {
@@ -84,6 +86,16 @@ export function aviso() {
   nota([880], t, 0.18, 0.2);
   nota([1175], t + 0.2, 0.28, 0.2);
   vibrar([150, 80, 150]);
+}
+
+/** "O motorista chegou": três notas subindo e vibração mais longa (para quem está dentro de casa ouvir). */
+export function avisoChegou() {
+  if (emMudo() || !iniciarAudio() || ctx.state !== 'running') return;
+  const t = ctx.currentTime + 0.03;
+  nota([784], t, 0.16, 0.22);
+  nota([988], t + 0.18, 0.16, 0.22);
+  nota([1319], t + 0.36, 0.4, 0.22);
+  vibrar([200, 80, 200, 80, 450]);
 }
 
 // Qualquer toque na tela libera o áudio do navegador.

@@ -1,12 +1,12 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, VERSAO_TERMOS, ESTILOS } from '../shared/config.js';
-import { carregarConfig, lerModo, setModo } from '../shared/tema.js';
+import { carregarConfig, lerModo, setModo, lerFonte, setFonte } from '../shared/tema.js';
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
 import { rota } from '../shared/geo.js';
 import { rotaPassos, fmtDist, fmtMin, sobreRota, kmRestante, falar, restante } from '../shared/nav.js';
-import { iniciarAudio, tocarChamada, pararChamada, estadoAudio, emMudo, alternarMudo, aviso } from '../shared/som.js';
+import { iniciarAudio, tocarChamada, pararChamada, estadoAudio, emMudo, alternarMudo, aviso, vibracaoLigada, setVibracao } from '../shared/som.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, calor } from '../shared/map.js';
 import { criarChat } from '../shared/chat.js';
 import { estadoPush, ativarPush, desativarPush, textoPush } from '../shared/push.js';
@@ -69,6 +69,8 @@ const TELAS = {
     <div class="opc"><span>Voz na navegação<small>Fala as curvas e o destino</small></span><button class="tgl ${voz() ? 'on' : ''}" data-act="voz" aria-label="alternar"></button></div>
     <div class="opc"><span>Som de nova corrida<small>Toca enquanto houver pedido esperando</small></span><button class="tgl ${emMudo() ? '' : 'on'}" data-act="mudo" aria-label="alternar"></button></div>
     <div class="opc"><span>Tema escuro<small>App e mapa, melhor para dirigir à noite</small></span><button class="tgl ${lerModo() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
+    <div class="opc"><span>Texto grande<small>Aumenta as letras do aplicativo</small></span><button class="tgl ${lerFonte() ? 'on' : ''}" data-act="p-fonte" aria-label="alternar"></button></div>
+    <div class="opc"><span>Vibração<small>Vibrar nos avisos de corrida</small></span><button class="tgl ${vibracaoLigada() ? 'on' : ''}" data-act="p-vibrar" aria-label="alternar"></button></div>
     <h4>Veículo</h4>
         <label class="field"><span>Modelo (ex: Onix)</span><input id="vModelo"></label>
         <label class="field"><span>Cor</span><input id="vCor"></label>
@@ -148,11 +150,12 @@ function htmlPainel() {
   } else {
     corpo = `${estadoAudio() !== 'running' && !emMudo() ? '<div class="note">Toque em qualquer lugar da tela para ativar o toque de chamada.</div>' : ''}<h4>Pedidos perto de você</h4>${S.pedidos.map((c) => {
       const dist = S.pos ? hav(S.pos, [c.origem_lat, c.origem_lng]) * 1.3 : null;
-      return `<div class="req"><div class="big">${brl(c.preco)}</div>
-        <p><b>De:</b> ${esc(c.origem_nome)}${dist != null ? ` · ${km1(dist.toFixed(1))} km de você` : ''}</p>
-        <p><b>Para:</b> ${esc(c.destino_nome)}${c.cidade_destino ? ' (' + esc(c.cidade_destino) + ')' : ''}</p>
-        <p><b>Pagamento:</b> ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}</p>
-        <button class="btn" data-act="aceitar" data-id="${esc(c.id)}">Aceitar corrida</button>
+      return `<div class="req2"><div class="req2-top"><b class="big">${brl(c.preco)}</b><span class="chipp">${PAG[c.pagamento]}${c.dividida ? ' · dividido' : ''}</span></div>
+        <div class="rota-card ro"><div class="trilho"><i></i><u></u><i class="d"></i></div><div class="campos">
+          <div class="campo ro"><small>Embarque${dist != null ? ` · ${km1(dist.toFixed(1))} km de você` : ''}</small><b>${esc(c.origem_nome)}</b></div>
+          <div class="campo ro"><small>Destino${c.cidade_destino ? ' · ' + esc(c.cidade_destino) : ''}</small><b>${esc(c.destino_nome)}</b></div>
+        </div></div>
+        <button class="btn grande" data-act="aceitar" data-id="${esc(c.id)}">Aceitar corrida</button>
         <button class="ghostbtn" data-act="dispensar" data-id="${esc(c.id)}">Agora não</button></div>`;
     }).join('')}`;
   }
@@ -209,8 +212,8 @@ async function carregarCalor() {
 function mostrarCalor() { if (mp) calor(mp, S.tela === 'painel' && S.online ? S.calor : []); }
 
 /* ---- chat, denúncia ---- */
-const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `💬 Mensagem${n ? ` (${n})` : ''}`; };
-function pintarBtnChat() { const el = $('#btnChat'); if (el) el.textContent = chatLabel(); }
+const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `<i>💬</i><span>Mensagem</span>${n ? `<em class="badge">${n}</em>` : ''}`; };
+function pintarBtnChat() { const el = $('#btnChat'); if (el) el.innerHTML = chatLabel(); }
 function sincChat() {
   if (!chat) return;
   const c = S.corrida;
@@ -332,29 +335,29 @@ function htmlCorrida() {
   const p = S.passageiro;
   const quem = `<div class="driver">${avatar(p, 52)}<div><b>${esc(p ? p.nome : 'Passageiro')}</b><small>${esc(c.origem_nome)} → ${esc(c.destino_nome)}</small></div></div>`;
   const paraQuem = c.para_nome ? `<div class="note">Quem vai no carro: <b>${esc(c.para_nome)}</b> (pedido por ${esc(p ? p.nome.split(' ')[0] : 'passageiro')}). Combine detalhes pelo chat.</div>` : '';
-  const botoes = `<div class="duo"><button class="ghostbtn" id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button class="ghostbtn" data-act="denunciar">⚠️ Denunciar</button></div>`;
+  const botoes = `<div class="acoes3 dois"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="denunciar" class="perigo"><i>⚠️</i><span>Denunciar</span></button></div>`;
   const valor = `<p class="hint">Valor travado ${brl(c.preco)} · ${PAG[c.pagamento]}, direto com você${c.dividida ? ' · carro dividido' : ''}.</p>`;
   if (c.status === 'aceita') {
-    return `${quem}${paraQuem}<h2>Vá até o embarque</h2>${valor}
+    return `<span class="selo-st aceita">a caminho do embarque</span>${quem}${paraQuem}<h2>Vá até o embarque</h2>${valor}
       ${navPainel(c.origem_lat, c.origem_lng)}
       ${botoes}
-      <button class="btn" data-act="cheguei">Cheguei no embarque</button>
+      <button class="btn grande" data-act="cheguei">Cheguei no embarque</button>
       <button class="ghostbtn" data-act="desistir">Desistir da corrida</button>`;
   }
   if (c.status === 'chegou') {
-    return `${quem}${paraQuem}<h2>Peça o código ao passageiro</h2>
+    return `<span class="selo-st chegou">no embarque</span>${quem}${paraQuem}<h2>Peça o código ao passageiro</h2>
       <p class="hint">Confira a foto e o nome. O passageiro vê um código de 4 dígitos no app dele.</p>
       <input class="codein" id="codeIn" maxlength="4" inputmode="numeric" placeholder="0000" autocomplete="off">
       ${S.erroCodigo ? `<div class="err">${esc(S.erroCodigo)}</div>` : ''}
-      <button class="btn" data-act="iniciar">Iniciar corrida</button>
+      <button class="btn grande" data-act="iniciar">Iniciar corrida</button>
       ${botoes}
       <button class="ghostbtn" data-act="desistir">Desistir da corrida</button>`;
   }
   if (c.status === 'em_andamento') {
-    return `${quem}${paraQuem}<h2>Corrida em andamento</h2>${valor}
+    return `<span class="selo-st em_andamento">em viagem</span>${quem}${paraQuem}<h2>Corrida em andamento</h2>${valor}
       ${navPainel(c.destino_lat, c.destino_lng)}
       ${botoes}
-      <button class="btn" data-act="finalizar">Finalizar corrida</button>`;
+      <button class="btn grande" data-act="finalizar">Finalizar corrida</button>`;
   }
   if (c.status === 'finalizada') {
     return `<h2>Corrida finalizada</h2>
@@ -447,6 +450,8 @@ async function acao(a, d) {
     case 'online': iniciarAudio(); alternarOnline(); break;
     case 'mudo': iniciarAudio(); alternarMudo(); render(); break;
     case 'p-estilo': if (mp) mp.setEstilo(d.v); render(); break;
+    case 'p-fonte': setFonte(!lerFonte()); render(); break;
+    case 'p-vibrar': setVibracao(!vibracaoLigada()); render(); break;
     case 'p-push': {
       const e = estadoPush();
       if (e === 'ativo') await desativarPush(sb);
@@ -680,7 +685,7 @@ async function voltarAoPainel() {
 async function carregarGanhos() {
   try {
     const { data, error } = await sb.rpc('meus_ganhos');
-    if (!error && data) { S.ganhos = data; S.ganhosHoje = Number(data.hoje); return; }
+    if (!error && data) { S.ganhos = data; S.ganhosHoje = Number(data.hoje) || 0; return; }
   } catch (e) { /* v6.sql ainda não rodou: usa o cálculo simples abaixo */ }
   const inicio = new Date(); inicio.setHours(0, 0, 0, 0);
   const { data } = await sb.from('corridas').select('preco').eq('motorista_id', S.uid).eq('status', 'finalizada').gte('finalizada_em', inicio.toISOString());

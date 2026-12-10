@@ -9,13 +9,13 @@ export const arred10 = (x) => Math.round(x * 10) / 10;   // centavos de 10 em 10
 export const FATOR_ESTRADA = 1.3; // distância em linha reta -> distância de estrada (estimativa)
 
 export const TARIFAS_PADRAO = {
-  Cambira:        { cidade: 'Cambira',     lat: -23.5847, lng: -51.5736, base: 38,  raio_km: 4,  km_extra: 2.2 },
-  Marumbi:        { cidade: 'Marumbi',     lat: -23.7094, lng: -51.6417, base: 40,  raio_km: 3,  km_extra: 2.2 },
-  Mandaguari:     { cidade: 'Mandaguari',  lat: -23.5469, lng: -51.6700, base: 45,  raio_km: 5,  km_extra: 2.2 },
-  Apucarana:      { cidade: 'Apucarana',   lat: -23.5510, lng: -51.4610, base: 48,  raio_km: 6,  km_extra: 2.2 },
-  'Bom Sucesso':  { cidade: 'Bom Sucesso', lat: -23.7050, lng: -51.7679, base: 55,  raio_km: 3,  km_extra: 2.2 },
-  'Maringá':      { cidade: 'Maringá',     lat: -23.4205, lng: -51.9331, base: 95,  raio_km: 8,  km_extra: 2.2 },
-  Londrina:       { cidade: 'Londrina',    lat: -23.3045, lng: -51.1696, base: 150, raio_km: 10, km_extra: 2.5 },
+  Cambira:        { cidade: 'Cambira',     lat: -23.5847, lng: -51.5736, base: 30,  raio_km: 4,  km_extra: 2.0 },
+  Marumbi:        { cidade: 'Marumbi',     lat: -23.7094, lng: -51.6417, base: 32,  raio_km: 3,  km_extra: 2.0 },
+  Mandaguari:     { cidade: 'Mandaguari',  lat: -23.5469, lng: -51.6700, base: 36,  raio_km: 5,  km_extra: 2.0 },
+  Apucarana:      { cidade: 'Apucarana',   lat: -23.5510, lng: -51.4610, base: 38,  raio_km: 6,  km_extra: 2.0 },
+  'Bom Sucesso':  { cidade: 'Bom Sucesso', lat: -23.7050, lng: -51.7679, base: 44,  raio_km: 3,  km_extra: 2.0 },
+  'Maringá':      { cidade: 'Maringá',     lat: -23.4205, lng: -51.9331, base: 76,  raio_km: 8,  km_extra: 2.0 },
+  Londrina:       { cidade: 'Londrina',    lat: -23.3045, lng: -51.1696, base: 120, raio_km: 10, km_extra: 2.2 },
 };
 
 export function hav(a, b) {
@@ -58,7 +58,8 @@ export function calcularPreco({ origem, destino, tarifa = null, dividida = false
   }
 
   // Preço automático (noite, festa, chuva, demanda): o servidor manda a % de agora, já com teto.
-  const pct = Number(ajustePct) || 0;
+  // Entre cidades o aumento automático nunca passa de 15% (a chuva na corrida curta pode chegar a 30%).
+  const pct = tarifa ? Math.min(Number(ajustePct) || 0, 15) : (Number(ajustePct) || 0);
   let base = preco;
   if (pct !== 0) {
     preco = tarifa ? Math.max(base * 0.85, Math.round(base * (1 + pct / 100))) : Math.max(10, arred10(base * (1 + pct / 100)));

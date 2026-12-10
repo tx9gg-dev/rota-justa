@@ -3,9 +3,10 @@ import { CENTER, CIDADE_BASE, VERSAO_TERMOS, ESTILOS } from '../shared/config.js
 import { msgAuth, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
-import { iniciarAudio, aviso, emMudo, alternarMudo } from '../shared/som.js';
+import { mostrarIntro } from '../shared/intro.js';
+import { iniciarAudio, aviso, emMudo, alternarMudo, avisoChegou, vibracaoLigada, setVibracao } from '../shared/som.js';
 import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
-import { carregarConfig, configLocal, lerModo, setModo } from '../shared/tema.js';
+import { carregarConfig, configLocal, lerModo, setModo, lerFonte, setFonte } from '../shared/tema.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado, frota } from '../shared/map.js';
 import { rotaPassos, fmtMin, fmtDist, restante } from '../shared/nav.js';
 import { criarChat } from '../shared/chat.js';
@@ -322,47 +323,52 @@ function htmlCorrida() {
   const c = S.corrida;
   const pag = PAG[c.pagamento];
   const nomeMot = S.motPerfil ? S.motPerfil.nome : 'Motorista';
-  const carro = S.mot ? `${esc(S.mot.veiculo_modelo)} ${esc(String(S.mot.veiculo_cor).toLowerCase())} · ${esc(S.mot.placa)}` : '';
-  const cartao = S.mot ? `<div class="driver">${avatar(S.motPerfil, 56)}<div><b>${esc(nomeMot)}</b><small>★ ${Number(S.mot.nota_media).toFixed(1).replace('.', ',')}${c.status === 'finalizada' ? ' · ' + carro : ''}</small></div></div>` : '';
-  const placaCard = S.mot ? `<div class="carro-card"><i class="cor" style="background:${corCss(S.mot.veiculo_cor)}"></i><span><b>${esc(S.mot.veiculo_modelo)} ${esc(String(S.mot.veiculo_cor).toLowerCase())}</b><small>Confira a placa antes de entrar</small></span><span class="placa">${esc(S.mot.placa)}</span></div>` : '';
+  const m = S.mot;
+  const nota = m ? Number(m.nota_media).toFixed(1).replace('.', ',') : '';
+  const placa = m ? `<div class="placa-br"><i>BRASIL</i><b>${esc(m.placa)}</b></div>` : '';
+  const motCard = m ? `<div class="mot-card">
+      <div class="mot-av">${avatar(S.motPerfil, 64)}<span class="mot-nota">★ ${nota}</span></div>
+      <div class="mot-info"><b>${esc(nomeMot)}</b><span><i class="cor" style="background:${corCss(m.veiculo_cor)}"></i>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())}</span><small>${Number(m.total_corridas || 0)} corridas</small></div>
+      ${placa}</div>` : '';
 
   if (c.status === 'buscando') {
-    return `<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Chamando motoristas…</h2>
+    return `<div class="busca"><div class="radar"><i></i><i></i><i></i></div>
+      <h2>Chamando motoristas<span class="pontos"></span></h2>
+      <p>Avisando os motoristas mais perto de você.</p></div>
       ${chipBox()}
-      <p class="hint" style="text-align:center">Preço travado ${brl(c.preco)} · ${pag}, direto ao motorista.</p>
+      <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
       ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
-      <button class="ghostbtn" data-act="compartilhar">🔗 Compartilhar viagem</button>
-      <button class="ghostbtn" style="margin-top:0" data-act="cancelar">Cancelar</button>`;
+      <div class="acoes3"><button data-act="compartilhar"><i>🔗</i><span>Compartilhar</span></button><button data-act="cancelar" class="perigo"><i>✕</i><span>Cancelar</span></button></div>`;
   }
   if (c.status === 'cancelada') {
-    return `<h2>Corrida cancelada</h2><button class="btn teal" data-act="fim">Voltar ao início</button>`;
+    return `<div class="fim"><div class="fim-ic cancel">✕</div><h2>Corrida cancelada</h2><p class="hint">Quando quiser, é só pedir de novo.</p></div><button class="btn teal" data-act="fim">Voltar ao início</button>`;
   }
   if (c.status === 'finalizada') {
-    return `${cartao}<h2>Chegou bem!</h2>
+    return `<div class="fim"><div class="fim-ic ok">✓</div><h2>Chegou bem!</h2></div>${motCard}
       <div class="price"><span>Pague a ${esc(nomeMot.split(' ')[0])} em ${pag}</span><strong>${brl(c.preco)}</strong><small>O mesmo valor combinado antes da corrida.</small></div>
-      <p class="hint">Como foi a viagem?</p>
-      <div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}" aria-label="${n} estrelas">★</button>`).join('')}</div>
+      <p class="hint" style="text-align:center">Como foi a viagem?</p>
+      <div class="stars big">${[1, 2, 3, 4, 5].map((n) => `<button class="${S.estrelas >= n ? 'on' : ''}" data-act="estrela" data-v="${n}" aria-label="${n} estrelas">★</button>`).join('')}</div>
       <button class="btn teal" data-act="concluir">Concluir</button>
       <button class="linkbtn" data-act="denunciar">Denunciar ou bloquear este motorista</button>`;
   }
   if (S.sos) return htmlSos();
-  const status = { aceita: 'Motorista a caminho', chegou: 'Seu motorista chegou. Pode entrar no carro.', em_andamento: `Em viagem para ${esc(c.destino_nome)}` }[c.status];
+  const st = { aceita: ['a caminho', 'Motorista a caminho'], chegou: ['chegou', 'Seu motorista chegou'], em_andamento: ['em viagem', `Indo para ${esc(c.destino_nome)}`] }[c.status];
   const codigo = (c.status === 'aceita' || c.status === 'chegou') && S.codigo
-    ? `<div class="code"><small>Seu código de segurança</small><b>${esc(S.codigo)}</b><small>${c.status === 'chegou' ? 'Diga ao motorista pra ele iniciar a corrida.' : 'Só diga ao motorista quando entrar no carro.'}</small></div>` : '';
-  return `${cartao}${placaCard}<h2>${status}</h2><div id="etaBox">${etaHtml()}</div>${codigo}
+    ? `<div class="codigo"><span>Seu código de segurança</span><b>${esc(S.codigo).split('').map((d) => `<i>${d}</i>`).join('')}</b><small>${c.status === 'chegou' ? 'Diga ao motorista para ele iniciar a corrida.' : 'Só diga ao motorista quando entrar no carro.'}</small></div>` : '';
+  return `<div class="stt"><span class="selo-st ${c.status}">${st[0]}</span><h2>${st[1]}</h2></div>
+    ${c.status === 'chegou' ? '<p class="hint" style="margin:0 0 6px">Confira a placa e entre no carro.</p>' : `<div id="etaBox">${etaHtml()}</div>`}
+    ${motCard}${codigo}
     ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
-    <div class="duo"><button class="ghostbtn" id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button class="ghostbtn" data-act="compartilhar">🔗 Compartilhar viagem</button></div>
+    <div class="acoes3"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="compartilhar"><i>🔗</i><span>${S.compartilhando ? 'Compartilhando' : 'Compartilhar'}</span></button><button data-act="sos" class="perigo"><i>🆘</i><span>Emergência</span></button></div>
     ${S.compartilhando ? '<button class="linkbtn" data-act="parar-comp">Parar de compartilhar</button>' : ''}
-    <p class="hint">Preço travado ${brl(c.preco)} · ${pag}, direto ao motorista.</p>
-    <button class="sosbtn" data-act="sos">🆘 Emergência</button>
-    ${c.status !== 'em_andamento' ? '<button class="ghostbtn" data-act="cancelar">Cancelar corrida</button>' : ''}
-    <button class="linkbtn" data-act="denunciar">Denunciar ou bloquear</button>`;
+    <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
+    <div class="rodape-links">${c.status !== 'em_andamento' ? '<button data-act="cancelar">Cancelar corrida</button>' : ''}<button data-act="denunciar">Denunciar ou bloquear</button></div>`;
 }
 
 const CORES = { branco: '#ffffff', branca: '#ffffff', preto: '#111111', preta: '#111111', prata: '#c0c4c8', cinza: '#808890', vermelho: '#d32f2f', vermelha: '#d32f2f', azul: '#1e56c8', verde: '#2e7d32', amarelo: '#f9c80e', amarela: '#f9c80e', laranja: '#ef6c00', marrom: '#6d4c41', bege: '#d9c3a0', dourado: '#c9a227', dourada: '#c9a227', vinho: '#7b1e3a' };
 const corCss = (c) => CORES[String(c || '').trim().toLowerCase()] || '#9aa5a8';
-const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `💬 Mensagem${n ? ` (${n})` : ''}`; };
-function pintarBtnChat() { const el = $('#btnChat'); if (el) el.textContent = chatLabel(); }
+const chatLabel = () => { const n = chat ? chat.naoLidas() : 0; return `<i>💬</i><span>Mensagem</span>${n ? `<em class="badge">${n}</em>` : ''}`; };
+function pintarBtnChat() { const el = $('#btnChat'); if (el) el.innerHTML = chatLabel(); }
 function sincChat() {
   if (!chat) return;
   const c = S.corrida;
@@ -428,10 +434,11 @@ function etaHtml() {
   if (!S.mot || S.mot.lat == null) return '<div class="eta"><span><b>Localizando o motorista…</b><small>Assim que ele mandar o GPS, mostramos o tempo.</small></span></div>';
   if (!S.eta || S.eta.status !== c.status) return '<div class="eta"><span><b>Calculando o tempo…</b></span></div>';
   const e = S.eta;
-  const onde = S.motLugar ? `motorista perto de ${esc(S.motLugar)}` : 'veja o carro no mapa';
-  return c.status === 'aceita'
-    ? `<div class="eta"><strong>${fmtMin(e.min)}</strong><span><b>Chega até você</b><small>a ${fmtDist(e.km * 1000)} · ${onde}</small></span></div>`
-    : `<div class="eta"><strong>${fmtMin(e.min)}</strong><span><b>Para chegar ao destino</b><small>faltam ${fmtDist(e.km * 1000)}</small></span></div>`;
+  if (!S.eta0 || S.eta0.status !== c.status || e.km > S.eta0.km) S.eta0 = { status: c.status, km: e.km };
+  const pct = Math.max(4, Math.min(100, Math.round((1 - e.km / Math.max(S.eta0.km, 0.05)) * 100)));
+  const hora = new Date(Date.now() + e.min * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const onde = S.motLugar && c.status === 'aceita' ? ` · perto de ${esc(S.motLugar)}` : '';
+  return `<div class="eta2"><div><strong>${fmtMin(e.min)}</strong><span>${c.status === 'aceita' ? 'chega' : 'chegada'} às ${hora}${onde}</span></div><div class="eta2-r"><b>${fmtDist(e.km * 1000)}</b><small>${c.status === 'aceita' ? 'de você' : 'até o destino'}</small></div></div><div class="prog"><i style="width:${pct}%"></i></div>`;
 }
 function pintarEta() { const el = $('#etaBox'); if (el) el.innerHTML = etaHtml(); }
 
@@ -613,6 +620,8 @@ function htmlAjustes() {
     <div class="opc"><span>Tema escuro<small>App e mapa em cores escuras</small></span>${tg(escuro, 'p-escuro')}</div>
     <div class="opc" style="display:block"><span>Estilo do mapa<small>Detalhado, colorido, limpo ou satélite</small></span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
     <div class="opc"><span>Nova tela de início (teste)<small>Início, corridas e conta. Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
+    <div class="opc"><span>Texto grande<small>Aumenta as letras do aplicativo</small></span>${tg(lerFonte(), 'p-fonte')}</div>
+    <div class="opc"><span>Vibração<small>Vibrar quando o motorista aceitar ou chegar</small></span>${tg(vibracaoLigada(), 'p-vibrar')}</div>
     <div class="opc"><span>Mostrar carros online no mapa<small>Veja os motoristas perto de você</small></span>${tg(S.pref.carros, 'p-carros')}</div>
     <div class="opc"><span>Sons de aviso<small>Toca quando o motorista aceita</small></span>${tg(!emMudo(), 'p-som')}</div>
     <div class="opc" style="display:block"><span>Pagamento padrão</span><div class="seg" style="margin-top:8px">${Object.entries(PAG).map(([k, v]) => `<button class="${S.pref.pay === k ? 'on' : ''}" data-act="p-pay" data-v="${k}">${v}</button>`).join('')}</div></div>
@@ -780,6 +789,8 @@ async function acao(a, d) {
     case 'ajustes': S.bFav = { msg: '', itens: [] }; ir('ajustes'); break;
     case 'ajustes-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : telaInicial()); break;
     case 'p-escuro': if (mp) mp.setEscuro(!lerModo()); else setModo(!lerModo()); render(); break;
+    case 'p-fonte': setFonte(!lerFonte()); render(); break;
+    case 'p-vibrar': setVibracao(!vibracaoLigada()); render(); break;
     case 'p-carros': S.pref.carros = !S.pref.carros; salvarPref(); render(); break;
     case 'p-som': alternarMudo(); render(); break;
     case 'p-pay': S.pref.pay = d.v; S.pay = d.v; salvarPref(); render(); break;
@@ -1007,7 +1018,7 @@ async function aoMudar(nova) {
   S.corrida = nova;
   if (mudouMot) await carregarParceiro();
   if (mudouStatus && (nova.status === 'finalizada' || nova.status === 'cancelada')) pararAssinaturas();
-  if (mudouStatus && (nova.status === 'aceita' || nova.status === 'chegou')) aviso();
+  if (mudouStatus && nova.status === 'chegou') avisoChegou(); else if (mudouStatus && nova.status === 'aceita') aviso();
   if (mudouStatus) { S.eta = null; S.etaRef = null; }
   if (S.tela === 'chat' && ['finalizada', 'cancelada'].includes(nova.status)) S.tela = 'corrida';
   if (S.tela === 'corrida') render();
@@ -1182,6 +1193,7 @@ sheet.addEventListener('keydown', (e) => {
 
 (async function boot() {
   render();
+  mostrarIntro();   // só na primeira vez neste aparelho
   if (!configured || !sb) { S.tela = 'setup'; return render(); }
   sb.auth.onAuthStateChange((ev, session) => {
     // não faça chamadas ao Supabase direto aqui dentro (trava); agende

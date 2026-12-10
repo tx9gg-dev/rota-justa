@@ -34,7 +34,9 @@ function vetorial() {
 
 export function criarMapa(el, onClick) {
   if (!L) {
-    el.innerHTML = '<div class="nomap">O mapa não carregou. Verifique a internet.</div>';
+    el.innerHTML = '<div class="nomap"><div class="nomap-ruas"></div><div class="nomap-msg"><b>Mapa sem conexão</b><span>Verifique a internet. Você ainda pode pedir a corrida pelo endereço.</span><button type="button" id="mapaRetry">Tentar de novo</button></div></div>';
+    const r = el.querySelector('#mapaRetry');
+    if (r) r.addEventListener('click', () => location.reload());
     return null;
   }
   // Arrastar rápido: o mapa para logo (sem "voar" para fora da tela) e não passa dos limites do Brasil.

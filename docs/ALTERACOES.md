@@ -57,3 +57,15 @@
 - **Mapa escuro** (`site/shared/mapa-escuro.js`, novo): fundo cinza-esverdeado igual ao do app escuro e **ruas bem claras** (rua comum com contraste > 4:1 e avenidas > 7:1 sobre o fundo), nomes de ruas mais nítidos. As cores agora são aplicadas ao carregar o estilo e de novo no primeiro quadro desenhado, para não falhar em celular lento. Teste: `tests/unit-mapa-escuro.mjs`. Mapa de imagens de reserva também ficou mais nítido.
 - **Mapa "querendo sair da tela" ao arrastar rápido**: a animação nova é só do painel de baixo (barrinha); o mapa não tem animação própria. Reduzi a inércia do arrasto do mapa (para logo em vez de deslizar longe), limitei o mapa à área do Brasil (não foge para o vazio) e desliguei o "puxão" de rolagem da página (`overscroll-behavior`).
 - Pendente: confirmar em celular real se o arrasto rápido do mapa ficou bom (ajuste fino em `inertiaMaxSpeed`/`inertiaDeceleration` no `map.js`) e ver as ruas no mapa escuro com tiles de verdade.
+
+## v10.4 (telas de corrida, motorista, primeiro uso e preços)
+- **Passageiro, corrida**: cartão do motorista com foto, carro e **placa grande no padrão Mercosul**; tempo de chegada grande com barra de progresso e horário previsto; código de embarque em dígitos; botões alinhados (Chat, Compartilhar, Cancelar); telas de fim de corrida redesenhadas. Aviso (som + vibração) quando o motorista chega.
+- **Motorista**: cartão de pedido com **preço grande**, trilho Embarque → Destino e botão "Aceitar" grande (altura mínima 56 px); botões grandes em cheguei/iniciar/finalizar; selos de situação. Correção: "Hoje R$ NaN" quando o servidor não manda o total do dia.
+- **Mapa sem internet**: aviso amigável com botão "Tentar de novo" (antes aparecia uma caixa seca).
+- **Introdução de 3 telas** na primeira vez (`site/shared/intro.js`, guarda `rj-intro`).
+- **Detalhes**: texto grande (passageiro e motorista), vibração liga/desliga, som de aviso.
+- **Preços (banco: `supabase/v7.sql`, rode depois do v6)**:
+  - Entre cidades ~20% mais barato: Cambira 38→30, Marumbi 40→32, Mandaguari 45→36, Apucarana 48→38, Bom Sucesso 55→44, Maringá 95→76, Londrina 150→120; km extra 2,20→2,00 (Londrina 2,50→2,20). Só muda tarifa que ainda esteja com o valor antigo (a que você editou no painel fica).
+  - Chuva: +25% (fraca), +30% (forte), +27% (marcada à mão). Corrida curta de R$ 12 vai para ~R$ 15–16. Teto de aumento 15%→30% (se ainda estava em 15). Entre cidades o aumento automático fica em no máximo 15%.
+  - `site/shared/pricing.js`, `supabase/schema.sql` e o teste `tests/unit.mjs` seguem os mesmos valores.
+- Testes: `tests/hub-folha.mjs` (A–F), `smoke.mjs`, `unit.mjs`, `unit-mapa-escuro.mjs`, `admin-smoke.mjs` passam. **Não testado**: celular real, Supabase real, tiles reais, SQL do v7 (sem `psql` aqui).
