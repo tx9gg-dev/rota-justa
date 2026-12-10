@@ -121,7 +121,7 @@ function viewTarifas() {
    <td><input type="number" step="0.5" min="0" data-k="raio_km" value="${t.raio_km}"></td>
    <td><input type="number" step="0.1" min="0" data-k="km_extra" value="${t.km_extra}"></td>
    <td><input type="checkbox" data-k="ativa" ${t.ativa ? 'checked' : ''}></td>
-   <td><button class="linkbtn" data-act="salvar-tarifa" data-cidade="${esc(t.cidade)}">Salvar</button></td></tr>`).join('')}</table></div>`;
+   <td><button class="linkbtn" data-act="salvar-tarifa" data-cidade="${esc(t.cidade)}">Salvar</button> <button class="linkbtn" style="color:var(--coral)" data-act="excluir-tarifa" data-cidade="${esc(t.cidade)}">Excluir</button></td></tr>`).join('')}</table></div>`;
 }
 
 
@@ -306,6 +306,14 @@ ouvir(app, async (act, ds, el, ev) => {
     const upd = { base: +v('base').value, raio_km: +v('raio_km').value, km_extra: +v('km_extra').value, ativa: v('ativa').checked };
     const { error } = await sb.from('tarifas_cidades').update(upd).eq('cidade', ds.cidade);
     toast(error ? 'Erro: ' + error.message : 'Tarifa salva.');
+  } else if (act === 'excluir-tarifa') {
+    if (!(await confirmar(`Excluir ${ds.cidade}?`, 'A cidade some da lista de tarifas. As corridas já feitas não mudam.', { ok: 'Excluir', cancelar: 'Voltar', perigo: true }))) return;
+    const { data, error } = await sb.from('tarifas_cidades').delete().eq('cidade', ds.cidade).select();
+    if (error) return toast('Erro: ' + error.message, 6000);
+    if (!data || !data.length) return toast(SEM_ADMIN, 6000);
+    S.tarifas = S.tarifas.filter((x) => x.cidade !== ds.cidade);
+    desenhar();
+    toast('Cidade excluída.');
   } else if (act === 'senha') {
     const u = S.usuarios.find((x) => x.id === ds.id);
     const nova = await pedirTexto(`Nova senha para ${u.nome}`, { rotulo: 'Mínimo 8 caracteres', min: 8, ok: 'Redefinir' });
