@@ -1,4 +1,4 @@
-// Ícones do Rota Justa: traço fino e uniforme, desenhados em SVG (sem emoji, sem dependência).
+// Ícones do Rush Corridas: traço fino e uniforme, desenhados em SVG (sem emoji, sem dependência).
 // Uso: ic('casa') ou ic('carro', { tam: 22, rot: 45 }). Herdam a cor do texto (currentColor).
 const P = {
   casa: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',

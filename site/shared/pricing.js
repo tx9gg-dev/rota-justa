@@ -10,11 +10,11 @@ export const FATOR_ESTRADA = 1.3; // distância em linha reta -> distância de e
 
 export const TARIFAS_PADRAO = {
   Cambira:        { cidade: 'Cambira',     lat: -23.5847, lng: -51.5736, base: 30,  raio_km: 4,  km_extra: 2.0 },
-  Marumbi:        { cidade: 'Marumbi',     lat: -23.7094, lng: -51.6417, base: 32,  raio_km: 3,  km_extra: 2.0 },
-  Mandaguari:     { cidade: 'Mandaguari',  lat: -23.5469, lng: -51.6700, base: 36,  raio_km: 5,  km_extra: 2.0 },
-  Apucarana:      { cidade: 'Apucarana',   lat: -23.5510, lng: -51.4610, base: 38,  raio_km: 6,  km_extra: 2.0 },
-  'Bom Sucesso':  { cidade: 'Bom Sucesso', lat: -23.7050, lng: -51.7679, base: 44,  raio_km: 3,  km_extra: 2.0 },
-  'Maringá':      { cidade: 'Maringá',     lat: -23.4205, lng: -51.9331, base: 76,  raio_km: 8,  km_extra: 2.0 },
+  Marumbi:        { cidade: 'Marumbi',     lat: -23.7094, lng: -51.6417, base: 35,  raio_km: 3,  km_extra: 2.0 },
+  Mandaguari:     { cidade: 'Mandaguari',  lat: -23.5469, lng: -51.6700, base: 35,  raio_km: 5,  km_extra: 2.0 },
+  Apucarana:      { cidade: 'Apucarana',   lat: -23.5510, lng: -51.4610, base: 40,  raio_km: 6,  km_extra: 2.0 },
+  'Bom Sucesso':  { cidade: 'Bom Sucesso', lat: -23.7050, lng: -51.7679, base: 45,  raio_km: 3,  km_extra: 2.0 },
+  'Maringá':      { cidade: 'Maringá',     lat: -23.4205, lng: -51.9331, base: 80,  raio_km: 8,  km_extra: 2.0 },
   Londrina:       { cidade: 'Londrina',    lat: -23.3045, lng: -51.1696, base: 120, raio_km: 10, km_extra: 2.2 },
 };
 

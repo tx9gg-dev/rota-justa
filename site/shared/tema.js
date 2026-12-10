@@ -40,8 +40,8 @@ export function aplicarTema(cfg = {}, alvo = document.documentElement) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', esc ? '#12181b' : c.teal);
   if (cfg.nome) {
-    document.querySelectorAll('.brandchip').forEach((e) => { e.textContent = cfg.nome; });
-    if (document.title.startsWith('Rota Justa')) document.title = document.title.replace('Rota Justa', cfg.nome);
+    document.querySelectorAll('.brandchip').forEach((e) => { if (!/Motorista/.test(e.textContent)) e.textContent = cfg.nome; });
+    if (document.title.startsWith('Rush Corridas') && !/Motorista/.test(document.title)) document.title = document.title.replace('Rush Corridas', cfg.nome);
   }
 }
 
@@ -76,7 +76,8 @@ export async function carregarConfig(sb) {
 aplicarTema(configLocal());
 
 /* tamanho do texto: normal ou grande (guardado neste aparelho) */
-export function lerFonte() { try { return localStorage.getItem('rj-fonte') === 'grande'; } catch (e) { return false; } }
+// o ajuste "texto grande" foi retirado: o texto do app sempre usa o tamanho normal
+export function lerFonte() { return false; }
 export function setFonte(v) {
   try { localStorage.setItem('rj-fonte', v ? 'grande' : 'normal'); } catch (e) { /* ignora */ }
   document.documentElement.dataset.fonte = v ? 'grande' : 'normal';

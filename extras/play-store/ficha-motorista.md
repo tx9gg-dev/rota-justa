@@ -1,10 +1,10 @@
-# Ficha da loja: Rota Justa Motorista
+# Ficha da loja: Rush Motorista
 
 Copie e cole no Play Console, em **Presença na loja > Página principal da loja**. Idioma principal: Português (Brasil).
 Revise cada frase: só deixe o que o app faz de verdade no dia do lançamento.
 
 **Nome do app** (até 30 caracteres):
-`Rota Justa Motorista`
+`Rush Motorista`
 
 **Descrição curta** (até 80 caracteres):
 `Receba pedidos de corrida da sua cidade e veja o valor antes de aceitar.`
@@ -12,7 +12,7 @@ Revise cada frase: só deixe o que o app faz de verdade no dia do lançamento.
 **Descrição completa** (até 4.000 caracteres):
 
 ```
-Rota Justa Motorista é o app para quem dirige e quer atender passageiros da própria região com clareza e controle.
+Rush Motorista é o app para quem dirige e quer atender passageiros da própria região com clareza e controle.
 
 VEJA ANTES DE ACEITAR
 Cada pedido mostra origem, destino, distância e valor. Você decide se aceita. Botões grandes e leitura fácil para usar com o celular no suporte.

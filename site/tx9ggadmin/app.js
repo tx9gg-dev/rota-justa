@@ -1,5 +1,5 @@
 import { sb, configured } from '../shared/supabase.js';
-import { $, esc, toast, avatar, ouvir, brl, fmtData, LOGO } from '../shared/ui.js';
+import { confirmar, pedirTexto, $, esc, toast, avatar, ouvir, brl, fmtData, LOGO } from '../shared/ui.js';
 import { digits, formatCpf } from '../shared/cpf.js';
 import { lerEnderecos } from '../shared/cnefe.js';
 import { CIDADE_BASE, CENTER } from '../shared/config.js';
@@ -15,7 +15,7 @@ const S = { auditoria: [], ajuste: null, mfa: false, tab: 'motoristas', filtro: 
 const semEmailFalso = (e) => (String(e || '').endsWith('@cpf.rotajusta.app') ? '(sem e-mail)' : e || '—');
 
 function telaLogin(msg = '') {
-  app.innerHTML = `<div class="login"><div style="text-align:center">${LOGO}<h1 style="color:var(--teal);margin:8px 0 2px">Admin</h1><p class="hint">Rota Justa</p></div>
+  app.innerHTML = `<div class="login"><div style="text-align:center">${LOGO}<h1 style="color:var(--teal);margin:8px 0 2px">Admin</h1><p class="hint">Rush Corridas</p></div>
   <form class="card" id="f">
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
     <label class="field"><span>E-mail ou CPF</span><input id="id" autocomplete="username" required></label>
@@ -195,7 +195,7 @@ function viewConfig() {
     </div>
     ${c.cor1 || c.cor2 ? '<button class="linkbtn" data-act="tema-limpar">Voltar às cores do tema</button>' : ''}</div>
   <div class="card"><b>Dados do app</b>
-    <label class="field" style="margin-top:10px"><span>Nome que aparece no app</span><input id="cfg-nome" value="${esc(c.nome || 'Rota Justa')}" maxlength="40"></label>
+    <label class="field" style="margin-top:10px"><span>Nome que aparece no app</span><input id="cfg-nome" value="${esc(c.nome || 'Rush Corridas')}" maxlength="40"></label>
     <label class="field"><span>WhatsApp de suporte (com DDD)</span><input id="cfg-whats" inputmode="tel" value="${esc(c.whatsapp || '')}" placeholder="43999998888"></label>
     <label class="field"><span>Aviso na tela do passageiro (deixe vazio para não mostrar)</span><input id="cfg-aviso" value="${esc(c.aviso || '')}" maxlength="140" placeholder="Ex: Hoje, atendimento até 23h"></label>
     <div class="acts"><button class="ok" data-act="salvar-config">Salvar configurações</button></div></div>
@@ -259,7 +259,7 @@ function viewNumeros() {
 function desenhar() {
   const y = scrollY;
   app.innerHTML = `<div class="wrap">
-    <div class="bar"><h1>Rota Justa · Admin</h1><div><button data-act="atualizar">Atualizar</button> &nbsp; <button data-act="sair">Sair</button></div></div>
+    <div class="bar"><h1>Rush Corridas · Admin</h1><div><button data-act="atualizar">Atualizar</button> &nbsp; <button data-act="sair">Sair</button></div></div>
     ${S.erro ? `<div class="err">${esc(S.erro)}</div>` : ''}
     <div class="tabs">${[['motoristas', 'Motoristas'], ['corridas', 'Corridas'], ['usuarios', 'Usuários'], ['denuncias', 'Denúncias' + (S.denuncias.filter((d) => d.status === 'aberta').length ? ' (' + S.denuncias.filter((d) => d.status === 'aberta').length + ')' : '')], ['numeros', 'Números'], ['tarifas', 'Tarifas'], ['enderecos', 'Endereços'], ['config', 'Ajustes']].map(([k, t]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${t}</button>`).join('')}</div>
     ${{ motoristas: viewMot, corridas: viewCorridas, usuarios: viewUsuarios, denuncias: viewDenuncias, numeros: viewNumeros, tarifas: viewTarifas, enderecos: viewEnderecos, config: viewConfig }[S.tab]()}
@@ -276,25 +276,25 @@ ouvir(app, async (act, ds, el, ev) => {
   } else if (act === 'st') {
     const m = S.mots.find((x) => x.id === ds.id);
     const txt = { aprovado: 'Aprovar', reprovado: 'Reprovar', suspenso: 'Suspender', pendente: 'Voltar para pendente' }[ds.st];
-    if (!confirm(`${txt} ${m.perfil.nome || 'este motorista'}?`)) return;
+    if (!(await confirmar(`${txt} ${m.perfil.nome || 'este motorista'}?`, '', { ok: txt, perigo: ds.st === 'reprovado' || ds.st === 'suspenso' }))) return;
     const { error } = await sb.rpc('admin_definir_status_motorista', { p_id: ds.id, p_status: ds.st });
     if (error) return toast(error.message.includes('admin_definir') ? 'Falta rodar o admin.sql no Supabase.' : 'Erro: ' + error.message, 6000);
     toast('Feito.');
     await carregar(); desenhar();
   } else if (act === 'den-res') {
     const r = $('#rsp-' + ds.id);
-    if (ds.bl && !confirm('Bloquear a conta? A pessoa não consegue mais entrar no app.')) return;
+    if (ds.bl && !(await confirmar('Bloquear a conta?', 'A pessoa não consegue mais entrar no app.', { ok: 'Bloquear', perigo: true }))) return;
     const { error } = await sb.rpc('admin_resolver_denuncia', { p_id: ds.id, p_status: ds.st, p_resposta: r ? r.value.trim() : '', p_bloquear: ds.bl ? true : null });
     if (error) return toast('Erro: ' + error.message, 6000);
     toast('Feito.'); await carregar(); desenhar();
   } else if (act === 'den-desbloq') {
-    if (!confirm('Desbloquear esta conta?')) return;
+    if (!(await confirmar('Desbloquear esta conta?', '', { ok: 'Desbloquear' }))) return;
     const { error } = await sb.rpc('admin_bloquear_conta', { p_id: ds.id, p_bloquear: false, p_motivo: null });
     if (error) return toast('Erro: ' + error.message, 6000);
     toast('Conta desbloqueada.'); await carregar(); desenhar();
   } else if (act === 'zerar-dados') {
     if (($('#zr-txt').value || '').trim().toUpperCase() !== 'ZERAR') return toast('Digite ZERAR no campo para confirmar.', 5000);
-    if (!confirm('Apagar TODAS as corridas e zerar o placar dos motoristas? Isso não pode ser desfeito.')) return;
+    if (!(await confirmar('Apagar todas as corridas?', 'O placar dos motoristas volta a zero. Não dá para desfazer.', { ok: 'Apagar tudo', perigo: true }))) return;
     const { data, error } = await sb.rpc('admin_zerar_dados_teste', { p_confirma: 'ZERAR', p_denuncias: $('#zr-den').checked });
     if (error) return toast(error.message.includes('admin_zerar') ? 'Falta rodar o v11.sql no Supabase.' : 'Erro: ' + error.message, 7000);
     await carregar(); desenhar();
@@ -308,7 +308,7 @@ ouvir(app, async (act, ds, el, ev) => {
     toast(error ? 'Erro: ' + error.message : 'Tarifa salva.');
   } else if (act === 'senha') {
     const u = S.usuarios.find((x) => x.id === ds.id);
-    const nova = prompt(`Nova senha para ${u.nome} (mínimo 8 caracteres):`);
+    const nova = await pedirTexto(`Nova senha para ${u.nome}`, { rotulo: 'Mínimo 8 caracteres', min: 8, ok: 'Redefinir' });
     if (!nova) return;
     const { error } = await sb.rpc('admin_redefinir_senha', { p_id: ds.id, p_senha: nova });
     toast(error ? (error.message.includes('admin_redefinir') ? 'Falta rodar o v2.sql e o v3.sql no Supabase.' : error.message) : 'Senha redefinida. Passe a nova senha para a pessoa.', 6000);
@@ -317,7 +317,7 @@ ouvir(app, async (act, ds, el, ev) => {
   } else if (act === 'tema-limpar') {
     S.cfg = { ...S.cfg, cor1: null, cor2: null }; aplicarTema(S.cfg); desenhar();
   } else if (act === 'salvar-config') {
-    const nome = $('#cfg-nome').value.trim() || 'Rota Justa';
+    const nome = $('#cfg-nome').value.trim() || 'Rush Corridas';
     const whats = digits($('#cfg-whats').value), aviso = $('#cfg-aviso').value.trim();
     const upd = { nome, tema: S.cfg.tema || 'turquesa', cor1: S.cfg.cor1 || null, cor2: S.cfg.cor2 || null, whatsapp: whats || null, aviso: aviso || null, chuva_ativa: $('#cfg-chuva').checked, auto_preco: $('#cfg-auto').checked, local_base: Math.min(60, Math.max(5, +$('#cfg-lbase').value || 12)), local_franquia_km: Math.min(10, Math.max(0, +$('#cfg-lfr').value || 0)), local_km: Math.min(20, Math.max(0.5, +$('#cfg-lkm').value || 2.5)), teto_pct: Math.min(40, Math.max(0, Math.round(+$('#cfg-teto').value || 0))), desconto_pct: Math.min(20, Math.max(0, Math.round(+$('#cfg-desc').value || 0))), atualizado_em: new Date().toISOString() };
     const { error } = await sb.from('config_app').update(upd).eq('id', 1);
@@ -389,7 +389,7 @@ function telaCodigo(msg = '') {
   };
 }
 async function ativarMfa() {
-  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Rota Justa ' + new Date().toISOString().slice(0, 10) });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Rush Corridas ' + new Date().toISOString().slice(0, 10) });
   if (error) return toast('Não consegui ativar: ' + error.message, 6000);
   app.innerHTML = `<div class="login"><div style="text-align:center"><h1 style="color:var(--teal)">Ativar código no celular</h1>
     <p class="hint">1. Abra o Google Authenticator (ou Authy) e escolha "adicionar conta".<br>2. Leia este QR code. Se não der, digite a chave abaixo.<br>3. Digite o código de 6 números que aparecer.</p></div>

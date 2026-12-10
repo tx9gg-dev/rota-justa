@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rota Justa · protótipo</title>
+<title>Rush Corridas · protótipo</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--teal:#0B5F63;--teal2:#0F7C80;--mint:#DFF1EC;--coral:#FF6B57;--coral2:#FF8A6B;--ink:#10282A;--sand:#FFF6EE;--muted:#6B8587;--line:#E3EEEC}
@@ -139,7 +139,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 <header class="hero">
   <div class="brand">
     <svg width="64" height="64" viewBox="0 0 64 64" aria-label="logo"><rect width="64" height="64" rx="18" fill="#0B5F63"/><path d="M15 50 C 15 38, 30 42, 32 32 S 40 26, 46 28" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="15" cy="50" r="4" fill="#DFF1EC"/><path d="M46 8c-6 0-10 4.4-10 10 0 7.5 10 17 10 17s10-9.5 10-17c0-5.6-4-10-10-10z" fill="#FF6B57"/><circle cx="46" cy="18" r="3.5" fill="#fff"/></svg>
-    <div><h1>Rota Justa</h1><p>Corrida com preço justo, do centro de Jandaia do Sul até Maringá.</p></div>
+    <div><h1>Rush Corridas</h1><p>Corrida com preço justo, do centro de Jandaia do Sul até Maringá.</p></div>
   </div>
   <div class="notes">Mapa real (OpenStreetMap): precisa de internet para carregar o mapa e as rotas. Nome, cores e preços são exemplos.</div>
 </header>
@@ -381,7 +381,7 @@ function histBlock(who){
 function sosSheet(){
   const loc=carPos||pickLL();
   const lat=loc[0].toFixed(5),lng=loc[1].toFixed(5);
-  const msg=`Preciso de ajuda. Estou numa corrida pelo app Rota Justa, no carro ${prof.d.car} ${prof.d.color}, placa ${prof.d.plate}, motorista ${prof.d.name}. Minha localização: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
+  const msg=`Preciso de ajuda. Estou numa corrida pelo app Rush Corridas, no carro ${prof.d.car} ${prof.d.color}, placa ${prof.d.plate}, motorista ${prof.d.name}. Minha localização: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
   const ph=(prof.p.emergPhone||'').replace(/\D/g,'');
   const wa=ph.length>=10?`https://wa.me/${ph.length<=11?'55'+ph:ph}?text=${encodeURIComponent(msg)}`:'';
   return `<button class="back" data-act="sosoff">‹ Voltar à corrida</button><h2>Emergência</h2>

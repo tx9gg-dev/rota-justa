@@ -1,7 +1,7 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, VERSAO_TERMOS, ESTILOS } from '../shared/config.js';
 import { carregarConfig, lerModo, setModo, lerFonte, setFonte } from '../shared/tema.js';
-import { msgAuth, msgAmigavel, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
+import { marcaGrande, confirmar, msgAuth, msgAmigavel, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { hav } from '../shared/pricing.js';
 import { rota } from '../shared/geo.js';
@@ -9,7 +9,7 @@ import { rotaPassos, fmtDist, fmtMin, sobreRota, kmRestante, falar, restante } f
 import { iniciarAudio, tocarChamada, pararChamada, estadoAudio, emMudo, alternarMudo, aviso, vibracaoLigada, setVibracao } from '../shared/som.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, calor } from '../shared/map.js';
 import { criarChat } from '../shared/chat.js';
-import { estadoPush, ativarPush, desativarPush, textoPush } from '../shared/push.js';
+import { estadoPush, ativarPush, desativarPush, textoPush, testarAviso } from '../shared/push.js';
 import { ic, setaNav } from '../shared/icones.js';
 import { htmlExcluir, excluirConta } from '../shared/excluir.js';
 import { criarFolha } from '../shared/folha.js';
@@ -47,7 +47,7 @@ const primeiroNome = () => ((S.perfil && S.perfil.nome) || '').split(' ')[0] || 
 
 /* ------------------------------------------------------------------ telas */
 const TELAS = {
-  boot: { full: true, html: () => `<div class="authhead">${LOGO}<h1>Rota Justa</h1><p>Carregando…</p></div>` },
+  boot: { full: true, html: () => `<div class="authhead">${marcaGrande('MOTORISTA')}<p>Carregando…</p></div>` },
   setup: {
     full: true,
     html: () => `<div class="authhead">${LOGO}<h1>Falta configurar</h1></div>
@@ -57,7 +57,7 @@ const TELAS = {
     full: true,
     html: () => {
       const cad = S.aba === 'cadastro';
-      return `<div class="authhead">${LOGO}<h1>Motorista parceiro</h1><p>Dirija quando quiser, com preço justo e pagamento direto.</p></div>
+      return `<div class="authhead">${marcaGrande('MOTORISTA')}<p>Dirija quando quiser e receba direto.</p></div>
       <div class="tabs"><button data-act="aba" data-v="login" class="${cad ? '' : 'on'}">Entrar</button><button data-act="aba" data-v="cadastro" class="${cad ? 'on' : ''}">Criar conta</button></div>
       ${cad ? formCadastro() : formLogin()}`;
     },
@@ -74,11 +74,10 @@ const TELAS = {
       <form id="fOnb" novalidate>
         <h4>Ajustes do app</h4>
     <div class="opc" style="display:block"><span>Estilo do mapa</span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
-    <div class="opc"><span>Voz na navegação<small>Fala as curvas e o destino</small></span><button class="tgl ${voz() ? 'on' : ''}" data-act="voz" aria-label="alternar"></button></div>
-    <div class="opc"><span>Som de nova corrida<small>Toca enquanto houver pedido esperando</small></span><button class="tgl ${emMudo() ? '' : 'on'}" data-act="mudo" aria-label="alternar"></button></div>
-    <div class="opc"><span>Tema escuro<small>App e mapa, melhor para dirigir à noite</small></span><button class="tgl ${lerModo() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
-    <div class="opc"><span>Texto grande<small>Aumenta as letras do aplicativo</small></span><button class="tgl ${lerFonte() ? 'on' : ''}" data-act="p-fonte" aria-label="alternar"></button></div>
-    <div class="opc"><span>Vibração<small>Vibrar nos avisos de corrida</small></span><button class="tgl ${vibracaoLigada() ? 'on' : ''}" data-act="p-vibrar" aria-label="alternar"></button></div>
+    <div class="opc"><span>Voz na navegação</span><button class="tgl ${voz() ? 'on' : ''}" data-act="voz" aria-label="alternar"></button></div>
+    <div class="opc"><span>Som de nova corrida</span><button class="tgl ${emMudo() ? '' : 'on'}" data-act="mudo" aria-label="alternar"></button></div>
+    <div class="opc"><span>Tema escuro</span><button class="tgl ${lerModo() ? 'on' : ''}" data-act="escuro" aria-label="alternar"></button></div>
+    <div class="opc"><span>Vibração</span><button class="tgl ${vibracaoLigada() ? 'on' : ''}" data-act="p-vibrar" aria-label="alternar"></button></div>
     <h4>Veículo</h4>
         <label class="field"><span>Modelo (ex: Onix)</span><input id="vModelo"></label>
         <label class="field"><span>Cor</span><input id="vCor"></label>
@@ -157,7 +156,7 @@ function htmlPainel() {
   } else if (!S.pedidos.length) {
     corpo = '<div class="radar"><i></i><i></i><i></i></div><h2 style="text-align:center">Aguardando pedidos…</h2>';
   } else {
-    corpo = `${estadoAudio() !== 'running' && !emMudo() ? '<div class="note">Toque em qualquer lugar da tela para ativar o toque de chamada.</div>' : ''}<h4>Pedidos perto de você</h4>${S.pedidos.map((c) => {
+    corpo = `${estadoAudio() !== 'running' && !emMudo() ? `<button class="btn" data-act="som-ativar">${ic('sino')} Tocar para ativar o som</button>` : ''}<h4>Pedidos perto de você</h4>${S.pedidos.map((c) => {
       const dist = S.pos ? hav(S.pos, [c.origem_lat, c.origem_lng]) * 1.3 : null;
       return `<div class="req2"><div class="req2-top"><b class="big">${brl(c.preco)}</b><span class="chipp">${PAG[c.pagamento]}${c.dividida ? ' · dividido' : ''}</span></div>
         <div class="rota-card ro"><div class="trilho"><i></i><u></u><i class="d"></i></div><div class="campos">
@@ -266,7 +265,7 @@ function navLink(lat, lng) {
 function navPainel(lat, lng) {
   return `<div class="navinfo" id="navInfo">${infoNav()}</div>
     <div class="navbtns"><button data-act="voz" class="${voz() ? 'on' : ''}">${ic('voz')} Voz</button><button id="bSeguir" data-act="centralizar" class="${S.seguir ? 'on' : ''}">${ic('alvo')} Seguir</button></div>
-    ${S.navFalhou ? `<a class="linkbtn" href="${navLink(lat, lng)}" target="_blank" rel="noopener">Sem rota no app agora. Abrir no Google Maps ↗</a>` : ''}`;
+    ${S.navFalhou ? `<button class="ghostbtn" data-act="nav-retry">Não consegui a rota. Tentar de novo</button>` : ''}`;
 }
 function infoNav() {
   const c = S.corrida, n = S.nav;
@@ -389,7 +388,8 @@ function htmlPerfil() {
     <label class="field"><span>CPF</span><input value="${esc(maskCpf(v.cpf))}" disabled></label>
     <label class="field"><span>Celular</span><input id="pTel" inputmode="tel" value="${esc(formatTel(v.telefone))}"></label>
     <button class="btn teal" data-act="salvar-perfil">Salvar</button>
-    ${(() => { const e = estadoPush(); return `<div class="opc"><span>Avisos no celular<small>${esc(textoPush[e] || '')}</small></span><button class="tgl ${e === 'ativo' ? 'on' : ''}" data-act="p-push" aria-label="alternar"></button></div>`; })()}
+    ${(() => { const e = estadoPush(); return `<div class="opc"><span>Avisos no celular</span><button class="tgl ${e === 'ativo' ? 'on' : ''}" data-act="p-push" aria-label="alternar"></button></div>`; })()}
+    <div class="opc"><span>Testar som e aviso</span><button class="linkbtn" style="margin:0" data-act="p-testar">testar</button></div>
     <h4>Veículo</h4>
     <div class="docs"><div>${esc(m.veiculo_modelo)} ${esc(m.veiculo_cor)}<b>${esc(m.placa)}</b></div></div>
     <p class="hint">Para trocar de veículo, fale com o suporte (precisa de nova aprovação).</p>
@@ -516,11 +516,14 @@ async function acao(a, d) {
       if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) { card.classList.add('sai'); setTimeout(sai, 220); } else sai();
       break;
     }
+    case 'nav-retry': S.navFalhou = false; S.navTentou = 0; carregarNav(); render(); break;
+    case 'som-ativar': iniciarAudio(); aviso(); render(); break;
+    case 'p-testar': iniciarAudio(); tocarChamada(); setTimeout(pararChamada, 2600); toast(await testarAviso(sb), 9000); break;
     case 'aceitar': iniciarAudio(); pararChamada(); aceitar(d.id); break;
     case 'cheguei': await rpcCorrida('motorista_chegou'); break;
     case 'iniciar': iniciar(); break;
     case 'finalizar': await rpcCorrida('finalizar_corrida'); break;
-    case 'desistir': if (confirm('Desistir desta corrida? Ela volta para a fila.')) { await rpcCorrida('cancelar_corrida'); } break;
+    case 'desistir': if (await confirmar('Desistir desta corrida?', 'Ela volta para a fila.', { ok: 'Desistir', perigo: true })) { await rpcCorrida('cancelar_corrida'); } break;
     case 'estrela': S.estrelas = +d.v; render(); break;
     case 'recebi': recebi(); break;
     case 'salvar-perfil': salvarPerfil(); break;

@@ -53,13 +53,29 @@ export const vibracaoLigada = () => { try { return localStorage.getItem('rj-vibr
 export const setVibracao = (v) => { try { localStorage.setItem('rj-vibrar', v ? '1' : '0'); } catch (e) { /* ignora */ } };
 const vibrar = (padrao) => { try { if (navigator.vibrate && (padrao === 0 || vibracaoLigada())) navigator.vibrate(padrao); } catch (e) { /* ignora */ } };
 
-// toque de telefone: dois toques de 0,4 s, a cada 3 s
+// bipe curto e agudo (onda quadrada suavizada), para o motorista se ligar sem parecer toque de telefone
+function bipe(t0, freq, dur) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(0.22, t0 + 0.01);
+  g.gain.setValueAtTime(0.22, t0 + dur - 0.02);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass'; f.frequency.value = 3200;
+  f.connect(g); g.connect(ctx.destination);
+  const o = ctx.createOscillator();
+  o.type = 'square'; o.frequency.value = freq;
+  o.connect(f); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+
+// alerta de pedido: três bipes rápidos (sobe no último), repetidos a cada ~2,4 s
 function ciclo() {
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + 0.05;
-  nota([440, 480], t, 0.4);
-  nota([440, 480], t + 0.6, 0.4);
-  vibrar([400, 200, 400]);
+  bipe(t, 1175, 0.13);
+  bipe(t + 0.2, 1175, 0.13);
+  bipe(t + 0.4, 1568, 0.22);
+  vibrar([150, 80, 150, 80, 300]);
 }
 
 /** Começa a tocar e repete até chamar pararChamada(). Pode chamar várias vezes. */
@@ -68,7 +84,7 @@ export function tocarChamada() {
   tocando = true;
   iniciarAudio();
   ciclo();
-  timer = setInterval(ciclo, 3000);
+  timer = setInterval(ciclo, 2400);
 }
 
 export function pararChamada() {
@@ -98,7 +114,14 @@ export function avisoChegou() {
   vibrar([200, 80, 200, 80, 450]);
 }
 
-// Qualquer toque na tela libera o áudio do navegador.
+// Qualquer toque na tela libera o áudio do navegador. Se uma chamada já estava esperando, toca na hora.
+function destravar() {
+  iniciarAudio();
+  if (tocando) setTimeout(() => { if (ctx && ctx.state === 'running') ciclo(); }, 120);
+}
 if (typeof document !== 'undefined') {
-  document.addEventListener('pointerdown', () => iniciarAudio(), { passive: true });
+  document.addEventListener('pointerdown', destravar, { passive: true });
+  document.addEventListener('keydown', destravar, { passive: true });
+  // voltou para o app (ou destravou a tela): o navegador costuma pausar o áudio, então acorda de novo
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
 }

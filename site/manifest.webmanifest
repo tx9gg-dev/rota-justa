@@ -1,7 +1,7 @@
 {
- "name": "Rota Justa",
+ "name": "Rush Corridas",
  "id": "/",
- "short_name": "Rota Justa",
+ "short_name": "Rush",
  "description": "Corrida com preço justo, direto com o motorista.",
  "start_url": "/",
  "scope": "/",

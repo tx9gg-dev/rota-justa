@@ -326,7 +326,7 @@ body{font-family:"SF Pro Display","Inter",system-ui,-apple-system,"Segoe UI",Rob
 .hub-tabs button.on{color:var(--tx)}
 .hub-tabs button.on i{filter:none;opacity:1}
 
-/* ===== v10.3: nome "Rota Justa" legível no tema escuro; mapa escuro mais nítido; sem "puxão" da tela ===== */
+/* ===== v10.3: nome "Rush Corridas" legível no tema escuro; mapa escuro mais nítido; sem "puxão" da tela ===== */
 :root[data-modo=escuro] .brandchip{background:rgba(27,35,39,.92);color:#e9f0f2;border-color:rgba(255,255,255,.1)}
 :root[data-modo=escuro] .pbtn{border-color:rgba(255,255,255,.35)}
 .shell{overscroll-behavior:none}
@@ -500,3 +500,39 @@ button .i,a .i{pointer-events:none}
   .carrinho{animation:none;left:calc(50% - 15px)}.estrada:before{animation:none}
   .req2{animation:none;transition:none}
 }
+
+/* caixa de confirmação do app (substitui a janelinha do navegador) */
+.dlg-fundo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,30,32,.5);opacity:0;transition:opacity .18s ease;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.dlg-fundo.on{opacity:1}
+.dlg{width:100%;max-width:340px;background:var(--sheet,#fff);color:var(--ink);border-radius:24px;padding:22px 20px 18px;box-shadow:0 24px 60px -12px rgba(0,0,0,.45);transform:translateY(12px) scale(.97);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.dlg-fundo.on .dlg{transform:none}
+.dlg h3{font-size:19px;letter-spacing:-.02em;margin:0 0 6px;color:var(--tx,var(--teal))}
+.dlg p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.4}
+.dlg .field{margin:10px 0 14px}
+.dlg .field input.erro{border-color:var(--coral)}
+.dlg-bt{display:flex;gap:10px;margin-top:16px}
+.dlg-bt button{flex:1;padding:14px 10px;border-radius:14px;font-weight:800;font-size:15px}
+.dlg-n{background:var(--mint);color:var(--tx,var(--teal))}
+.dlg-s{background:var(--teal);color:#fff}
+.dlg-s.perigo{background:var(--coral)}
+@media (prefers-reduced-motion:reduce){.dlg-fundo,.dlg{transition:none}}
+
+/* v13: início com atalhos e cartões de explorar */
+.hub-trust{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px}
+.hub-trust span{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--tx,var(--teal));background:var(--mint);padding:7px 10px;border-radius:999px}
+.hub-trust svg{flex:none}
+.hub-tiles{display:flex;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px 6px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:20px}
+.hub-tiles::-webkit-scrollbar{display:none}
+.hub-tile{flex:none;scroll-snap-align:start;width:132px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:14px;border-radius:20px;background:var(--mint);color:var(--ink);text-decoration:none;transition:transform .15s ease}
+.hub-tile:active{transform:scale(.97)}
+.hub-tile i{width:40px;height:40px;border-radius:14px;background:var(--card);display:grid;place-items:center;color:var(--coral);margin-bottom:8px;font-style:normal}
+.hub-tile b{font-size:14px;line-height:1.2}
+.hub-tile small{font-size:12px;color:var(--muted)}
+
+/* v13: marca em destaque nas telas de entrada */
+.marca-g{display:flex;flex-direction:column;align-items:center;gap:2px;margin:6px 0 4px;animation:marcaEntra .6s cubic-bezier(.2,.8,.2,1) both}
+.marca-g svg{filter:drop-shadow(0 14px 22px rgba(11,95,99,.35));margin-bottom:8px}
+.marca-g b{font-size:50px;line-height:1;font-weight:900;font-style:italic;letter-spacing:-.04em;color:var(--tx,var(--teal))}
+.marca-g span{font-size:12px;font-weight:800;letter-spacing:.5em;margin-right:-.5em;color:var(--coral)}
+@keyframes marcaEntra{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.marca-g{animation:none}}

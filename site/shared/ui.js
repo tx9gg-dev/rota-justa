@@ -24,6 +24,50 @@ export function toast(msg, ms = 4000) {
   toast._t = setTimeout(() => (el.className = ''), ms);
 }
 
+/**
+ * Caixa de confirmação do próprio app (no lugar da janelinha do navegador).
+ * confirmar('Cancelar a corrida?', 'texto opcional', { ok: 'Cancelar corrida', cancelar: 'Voltar', perigo: true }) -> true/false
+ * pedirTexto('Nova senha', { rotulo, tipo, ok }) -> texto digitado ou null
+ */
+function caixa({ titulo, texto = '', ok = 'OK', cancelar = 'Voltar', perigo = false, campo = null }) {
+  return new Promise((resolve) => {
+    const antes = document.activeElement;
+    const fundo = document.createElement('div');
+    fundo.className = 'dlg-fundo';
+    fundo.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
+      <h3>${esc(titulo)}</h3>${texto ? `<p>${esc(texto)}</p>` : ''}
+      ${campo ? `<label class="field"><span>${esc(campo.rotulo || '')}</span><input id="dlgCampo" type="${campo.tipo || 'text'}" autocomplete="off" ${campo.min ? `minlength="${+campo.min}"` : ''}></label>` : ''}
+      <div class="dlg-bt"><button type="button" class="dlg-n">${esc(cancelar)}</button><button type="button" class="dlg-s ${perigo ? 'perigo' : ''}">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(fundo);
+    requestAnimationFrame(() => fundo.classList.add('on'));
+    const campoEl = fundo.querySelector('#dlgCampo');
+    const fechar = (v) => {
+      document.removeEventListener('keydown', tecla, true);
+      fundo.classList.remove('on');
+      setTimeout(() => fundo.remove(), 180);
+      try { if (antes && antes.focus) antes.focus(); } catch (e) { /* ignora */ }
+      resolve(v);
+    };
+    const confirma = () => {
+      if (!campoEl) return fechar(true);
+      const v = campoEl.value.trim();
+      if (!v || (campo.min && v.length < campo.min)) { campoEl.classList.add('erro'); campoEl.focus(); return; }
+      fechar(v);
+    };
+    const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); fechar(campoEl ? null : false); } else if (e.key === 'Enter' && campoEl) { e.preventDefault(); confirma(); } };
+    document.addEventListener('keydown', tecla, true);
+    fundo.addEventListener('pointerdown', (e) => { if (e.target === fundo) fechar(campoEl ? null : false); });
+    fundo.querySelector('.dlg-n').addEventListener('click', () => fechar(campoEl ? null : false));
+    fundo.querySelector('.dlg-s').addEventListener('click', confirma);
+    (campoEl || fundo.querySelector('.dlg-s')).focus();
+  });
+}
+export const confirmar = (titulo, texto = '', opc = {}) => caixa({ titulo, texto, ...opc });
+export const pedirTexto = (titulo, { rotulo = '', tipo = 'text', min = 0, ok = 'Salvar', texto = '', cancelar = 'Voltar' } = {}) => caixa({ titulo, texto, ok, cancelar, campo: { rotulo, tipo, min } });
+
+/** Marca grande (logo + nome em destaque) para as telas de entrada. `sub` é a palavra pequena abaixo de RUSH. */
+export const marcaGrande = (sub = 'CORRIDAS') => `<div class="marca-g">${LOGO.replace('width="60" height="60"', 'width="104" height="104"')}<b>RUSH</b><span>${sub}</span></div>`;
+
 export function avatar(p, sz = 46) {
   const url = p && p.foto_url;
   const ini = ((p && p.nome) || '?').trim().charAt(0).toUpperCase() || '?';
@@ -57,7 +101,7 @@ export function reduzirFoto(file, lado = 400) {
   });
 }
 
-export const LOGO = `<svg width="60" height="60" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--teal2)"/><stop offset="1" style="stop-color:var(--teal)"/></linearGradient><linearGradient id="lp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--coral2)"/><stop offset="1" style="stop-color:var(--coral)"/></linearGradient><clipPath id="lc"><rect width="512" height="512" rx="118"/></clipPath></defs><rect width="512" height="512" rx="118" fill="url(#lg)"/><g clip-path="url(#lc)"><circle cx="420" cy="92" r="150" fill="#fff" opacity=".08"/></g><path d="M112 432C112 376 236 392 262 338 282 296 330 322 366 322" fill="none" stroke="#fff" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/><path d="M112 432C112 376 236 392 262 338 282 296 330 322 366 322" fill="none" style="stroke:var(--teal)" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 30"/><path d="M372 56c-56 0-98 42-98 98 0 76 98 166 98 166s98-90 98-166c0-56-42-98-98-98z" fill="url(#lp)" stroke="#fff" stroke-width="12" stroke-linejoin="round"/><circle cx="372" cy="154" r="38" fill="#fff"/><path d="M354 154l13 13 25-27" fill="none" style="stroke:var(--coral)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const LOGO = `<svg width="60" height="60" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--teal2)"/><stop offset="1" style="stop-color:var(--teal)"/></linearGradient><clipPath id="lc"><rect width="512" height="512" rx="118"/></clipPath></defs><rect width="512" height="512" rx="118" fill="url(#lg)"/><g clip-path="url(#lc)"><circle cx="430" cy="82" r="160" fill="#fff" opacity=".08"/></g><g transform="translate(50 0)"><g transform="translate(262 256) skewX(-11) translate(-262 -256)"><path d="M196 388V124H292a78 78 0 0 1 0 156H196" fill="none" stroke="#fff" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><path d="M286 282L362 388" fill="none" stroke="#fff" stroke-width="58" stroke-linecap="round"/></g><g fill="none" style="stroke:var(--coral)" stroke-width="22" stroke-linecap="round"><path d="M62 170H132"/><path d="M40 252H112"/><path d="M62 334H132"/></g><circle cx="296" cy="202" r="24" style="fill:var(--coral)"/><circle cx="296" cy="202" r="9" fill="#fff"/></g></svg>`;
 
 /** Traduz erros do login e cadastro do Supabase para uma frase que a pessoa entende. */
 export function msgAuth(e, fase = 'cadastro') {

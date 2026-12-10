@@ -1,4 +1,4 @@
-// Visual "Rota Justa" do mapa (claro e limpo): fundo quase branco, ruas azul-acinzentadas, casinhas bege,
+// Visual "Rush Corridas" do mapa (claro e limpo): fundo quase branco, ruas azul-acinzentadas, casinhas bege,
 // parques verdes e nomes em azul-ardósia. Usa o mesmo mapa gratuito (OpenFreeMap), só troca as cores.
 export const COR_ROTA = {
   fundo: '#f4f2f0', predio: '#ecdccb', predioBorda: '#dcc7b0', agua: '#b4dcf1', aguaLinha: '#9fd0ea',

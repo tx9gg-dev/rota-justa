@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "br.com.SEUSITE.rotajusta",
+      "package_name": "br.com.SEUSITE.rush",
       "sha256_cert_fingerprints": ["COLE_AQUI_O_SHA-256_DO_PLAY_CONSOLE"]
     }
   },
@@ -11,7 +11,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "br.com.SEUSITE.rotajusta.motorista",
+      "package_name": "br.com.SEUSITE.rush.motorista",
       "sha256_cert_fingerprints": ["COLE_AQUI_O_SHA-256_DO_PLAY_CONSOLE_DO_APP_MOTORISTA"]
     }
   }

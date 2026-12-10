@@ -4,8 +4,8 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Rota Justa', corpo: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Rota Justa', {
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Rush Corridas', corpo: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Rush Corridas', {
     body: d.corpo || '',
     tag: d.tag || undefined,
     renotify: !!d.tag,

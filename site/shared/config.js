@@ -11,10 +11,8 @@ export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 export const MAP_STYLE_ESCURO = 'https://tiles.openfreemap.org/styles/dark';
 // Estilos de mapa que o passageiro/motorista pode escolher em Ajustes (todos grátis, sem chave).
 export const ESTILOS = {
-  rota: { nome: 'Rota Justa', url: 'https://tiles.openfreemap.org/styles/liberty', tema: 'rota' },
+  rota: { nome: 'Rush', url: 'https://tiles.openfreemap.org/styles/liberty', tema: 'rota' },
   detalhado: { nome: 'Detalhado', url: 'https://tiles.openfreemap.org/styles/liberty' },
-  colorido: { nome: 'Colorido', url: 'https://tiles.openfreemap.org/styles/bright' },
-  limpo: { nome: 'Limpo', url: 'https://tiles.openfreemap.org/styles/positron' },
   satelite: { nome: 'Satélite', raster: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' },
 };
 export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';

@@ -1,10 +1,10 @@
-# Ficha da loja: Rota Justa (passageiro)
+# Ficha da loja: Rush Corridas (passageiro)
 
 Copie e cole no Play Console, em **Presença na loja > Página principal da loja**. Idioma principal: Português (Brasil).
 Revise cada frase: só deixe o que o app faz de verdade na sua cidade no dia do lançamento.
 
 **Nome do app** (até 30 caracteres):
-`Rota Justa`
+`Rush Corridas`
 
 **Descrição curta** (até 80 caracteres):
 `Peça corrida com preço fechado antes de chamar. Simples e seguro.`
@@ -12,7 +12,7 @@ Revise cada frase: só deixe o que o app faz de verdade na sua cidade no dia do 
 **Descrição completa** (até 4.000 caracteres):
 
 ```
-Rota Justa é o app de corridas da sua cidade, feito para ser simples, claro e justo.
+Rush Corridas é o app de corridas da sua cidade, feito para ser simples, claro e justo.
 
 PREÇO CLARO ANTES DE CHAMAR
 Você digita o destino e vê o valor da corrida antes de pedir. Se o preço mudar, o app avisa e pede sua confirmação. Nada de surpresa no final.

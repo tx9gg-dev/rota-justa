@@ -386,11 +386,11 @@ end $$;
 -- ---------- tarifas de exemplo (ajuste os valores no painel do Supabase) ----------
 insert into public.tarifas_cidades (cidade, lat, lng, base, raio_km, km_extra) values
   ('Cambira',      -23.5847, -51.5736,  30, 4,  2.0),
-  ('Marumbi',      -23.7094, -51.6417,  32, 3,  2.0),
-  ('Mandaguari',   -23.5469, -51.6700,  36, 5,  2.0),
-  ('Apucarana',    -23.5510, -51.4610,  38, 6,  2.0),
-  ('Bom Sucesso',  -23.7050, -51.7679,  44, 3,  2.0),
-  ('Maringá',      -23.4205, -51.9331,  76, 8,  2.0),
+  ('Marumbi',      -23.7094, -51.6417,  35, 3,  2.0),
+  ('Mandaguari',   -23.5469, -51.6700,  35, 5,  2.0),
+  ('Apucarana',    -23.5510, -51.4610,  40, 6,  2.0),
+  ('Bom Sucesso',  -23.7050, -51.7679,  45, 3,  2.0),
+  ('Maringá',      -23.4205, -51.9331,  80, 8,  2.0),
   ('Londrina',     -23.3045, -51.1696, 120, 10, 2.2)
 on conflict (cidade) do nothing;
 

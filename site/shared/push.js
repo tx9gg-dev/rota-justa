@@ -45,6 +45,21 @@ export async function ativarPush(sb, silencioso = false) {
   }
 }
 
+/** Teste completo: o aparelho toca o som e o servidor manda um aviso de verdade. Devolve um texto simples para mostrar. */
+export async function testarAviso(sb) {
+  const e = estadoPush();
+  if (e !== 'ativo') return e === 'inativo' ? 'Ative os avisos primeiro (botão ao lado) e teste de novo.' : (textoPush[e] || textoPush.erro);
+  const { data, error } = await sb.rpc('testar_aviso');
+  if (error) return /testar_aviso/.test(error.message || '') ? 'Falta rodar o v13.sql no Supabase.' : 'Não consegui testar agora.';
+  return {
+    enviado: 'Aviso de teste enviado. Deve chegar em alguns segundos. Se não chegar, a função "enviar-push" do Supabase não está funcionando (veja docs/PUSH.md).',
+    'servidor-nao-configurado': 'Os avisos ainda não foram ligados no servidor. O administrador precisa seguir o passo a passo em docs/PUSH.md.',
+    'sem-aparelho': 'Este aparelho não está inscrito. Desligue e ligue os avisos de novo.',
+    'sem-pg-net': 'Falta ativar a extensão pg_net no Supabase (docs/PUSH.md).',
+    'muito-rapido': 'Espere uns segundos e teste de novo.',
+  }[data] || 'Não consegui testar agora.';
+}
+
 export async function desativarPush(sb) {
   lembrar(false);
   try {

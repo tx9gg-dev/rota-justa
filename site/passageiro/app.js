@@ -1,6 +1,6 @@
 import { sb, configured } from '../shared/supabase.js';
 import { CENTER, CIDADE_BASE, VERSAO_TERMOS, ESTILOS } from '../shared/config.js';
-import { msgAuth, msgAmigavel, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
+import { marcaGrande, confirmar, msgAuth, msgAmigavel, $, esc, brl, km1, toast, avatar, fmtData, ouvir, reduzirFoto, LOGO } from '../shared/ui.js';
 import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf.js';
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
 import { mostrarIntro } from '../shared/intro.js';
@@ -10,7 +10,7 @@ import { carregarConfig, configLocal, lerModo, setModo, lerFonte, setFonte } fro
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado, frota } from '../shared/map.js';
 import { rotaPassos, fmtMin, fmtDist, restante } from '../shared/nav.js';
 import { criarChat } from '../shared/chat.js';
-import { estadoPush, ativarPush, desativarPush, textoPush } from '../shared/push.js';
+import { estadoPush, ativarPush, desativarPush, textoPush, testarAviso } from '../shared/push.js';
 import { ic, setaNav } from '../shared/icones.js';
 import { htmlExcluir, excluirConta } from '../shared/excluir.js';
 
@@ -22,9 +22,9 @@ const ORIGEM_VAZIA = { nome: '', lat: CENTER[0], lng: CENTER[1], semGps: true };
 const ORIGEM_PADRAO = { nome: 'Centro de ' + CIDADE_BASE, lat: CENTER[0], lng: CENTER[1] };
 
 /* preferências do aparelho (Ajustes) */
-const PREF_PADRAO = { pay: 'pix', carros: true, hub: true };
+const PREF_PADRAO = { pay: 'pix', carros: true };
 function lerPref() {
-  try { return { ...PREF_PADRAO, ...JSON.parse(localStorage.getItem('rj-pref') || '{}') }; } catch (e) { return { ...PREF_PADRAO }; }
+  try { return { ...PREF_PADRAO, ...JSON.parse(localStorage.getItem('rj-pref') || '{}'), hub: true }; } catch (e) { return { ...PREF_PADRAO, hub: true }; }
 }
 function salvarPref() { try { localStorage.setItem('rj-pref', JSON.stringify(S.pref)); } catch (e) { /* sem armazenamento */ } }
 const iconeFav = (r) => { const t = String(r).toLowerCase(); return ic(/casa|lar/.test(t) ? 'casa' : /trabalho|servi|empresa/.test(t) ? 'maleta' : /escola|facul|estudo/.test(t) ? 'capelo' : 'estrela'); };
@@ -49,7 +49,7 @@ const msgErro = (e) => msgAmigavel(e);
 
 /* ------------------------------------------------------------------ telas */
 const TELAS = {
-  boot: { full: true, html: () => `<div class="authhead">${LOGO}<h1>Rota Justa</h1><p>Carregando…</p></div>` },
+  boot: { full: true, html: () => `<div class="authhead">${marcaGrande()}<p>Carregando…</p></div>` },
 
   setup: {
     full: true,
@@ -61,7 +61,7 @@ const TELAS = {
     full: true,
     html: () => {
       const cad = S.aba === 'cadastro';
-      return `<div class="authhead">${LOGO}<h1>Rota Justa</h1><p>Corrida com preço justo, direto com o motorista.</p></div>
+      return `<div class="authhead">${marcaGrande()}<p>Corrida rápida na sua cidade, com preço fechado.</p></div>
       <div class="tabs"><button data-act="aba" data-v="login" class="${cad ? '' : 'on'}">Entrar</button><button data-act="aba" data-v="cadastro" class="${cad ? 'on' : ''}">Criar conta</button></div>
       ${cad ? formCadastro() : formLogin()}`;
     },
@@ -77,10 +77,10 @@ const TELAS = {
 
   precos: {
     html: () => `<button class="back" data-act="voltar-home">‹ Voltar</button><h2>Preços por cidade</h2>
-      <p class="hint">O preço é fechado antes de você chamar. A tarifa cobre até o raio indicado, a partir do centro da cidade. Depois disso soma-se o valor por km extra.</p>
+      <p class="hint">Preço fechado antes de chamar. A tarifa vale até o raio indicado; depois soma-se o km extra.</p>
       <table class="tabela"><tr><th>Cidade</th><th>Tarifa</th><th>Até</th><th>Km extra</th></tr>
       ${Object.values(S.tarifas).sort((a, b) => a.base - b.base).map((t) => `<tr><td><b>${esc(t.cidade)}</b></td><td>${brl(t.base)}</td><td>${km1(t.raio_km)} km</td><td>${brl(t.km_extra)}</td></tr>`).join('')}</table>
-      <div class="note" style="background:var(--mint);color:var(--ink)">Dentro de ${esc(CIDADE_BASE)} e em destinos sem tarifa própria, o preço é pela distância (R$ ${String(localCfg().base).replace('.', ',')} até ${String(localCfg().franquia).replace('.', ',')} km, depois ${brl(localCfg().km)} por km).</div>`,
+      <div class="note" style="background:var(--mint);color:var(--ink)">Em ${esc(CIDADE_BASE)} e destinos sem tarifa própria: R$ ${String(localCfg().base).replace('.', ',')} até ${String(localCfg().franquia).replace('.', ',')} km, depois ${brl(localCfg().km)} por km.</div>`,
   },
 
   embarque: {
@@ -93,7 +93,7 @@ const TELAS = {
   },
 
   'mapa-origem': {
-    html: () => `<button class="back" data-act="embarque-voltar">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque no ponto exato onde você quer embarcar.</div>`,
+    html: () => `<button class="back" data-act="embarque-voltar">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque no ponto exato.</div>`,
   },
   'mapa-destino': {
     html: () => S.ajustando
@@ -107,10 +107,10 @@ const TELAS = {
       const t = tarifaDe(c.cidade);
       return `<button class="back" data-act="voltar-home">‹ Voltar</button><h2>${esc(c.cidade)}</h2>
       ${t
-        ? `<div class="note" style="background:var(--mint);color:var(--ink)">Tarifa de ${esc(c.cidade)}: <b>${brl(t.base)}</b> até ${km1(t.raio_km)} km do centro. Depois disso, <b>${brl(t.km_extra)} por km extra</b>. Rua mais longe do centro, tarifa um pouco maior.</div>
-           <button class="row" data-act="centro-cidade"><span><b>Centro de ${esc(c.cidade)}</b><small>Preço fixo</small></span><em>${brl(t.base)}</em></button>`
-        : `<div class="note" style="background:var(--mint);color:var(--ink)">Dentro da cidade o preço é pela distância (mínimo ${brl(8)}).</div>`}
-      <h4>Digite a rua ou o local em ${esc(c.cidade)}</h4>
+        ? `<div class="note" style="background:var(--mint);color:var(--ink)">Tarifa: <b>${brl(t.base)}</b> até ${km1(t.raio_km)} km do centro, depois <b>${brl(t.km_extra)}/km</b>.</div>
+           <button class="row" data-act="centro-cidade"><span><b>Centro de ${esc(c.cidade)}</b></span><em>${brl(t.base)}</em></button>`
+        : `<div class="note" style="background:var(--mint);color:var(--ink)">Preço pela distância (mínimo ${brl(8)}).</div>`}
+      <h4>Rua ou local em ${esc(c.cidade)}</h4>
       <div class="ai"><input id="qRua" placeholder="Ex: Rua Ramiro da Silva Rocha, 66" autocomplete="off"><button data-act="buscar-rua" aria-label="Buscar">${ic('lupa')}</button></div>
       ${blocoBusca(S.bRua, 'pick-rua', true)}
       <button class="ghostbtn" data-act="marcar-destino">${ic('mapa')} Marcar no mapa</button>`;
@@ -124,17 +124,16 @@ const TELAS = {
       <div class="shortcut">${rpOrigem()}
         <button class="rp" data-act="voltar-destino"><i class="dot sq"></i><span><small>Destino</small><b>${esc(S.destino.nome)}</b></span><u>alterar</u></button>
       </div>
-      ${S.destino.semNumero ? `<div class="note">${S.destino.aprox ? 'Achei o endereço, mas a posição da casa é aproximada.' : 'Esse endereço não tem o número exato no mapa.'} <b>Confira o ponto</b> para o motorista chegar na porta certa.</div>` : ''}
+      ${S.destino.semNumero ? `<div class="note">${S.destino.aprox ? 'Posição aproximada.' : 'Sem o número exato no mapa.'} <b>Confira o ponto.</b></div>` : ''}
       <button class="ghostbtn" style="margin:0 0 8px${S.destino.semNumero ? ';border-color:var(--coral);color:var(--coral);font-weight:800' : ''}" data-act="ajustar-ponto">${ic('pino')} ${S.destino.semNumero ? 'Conferir e ajustar o ponto no mapa' : 'Ajustar ponto no mapa'}</button>
-      <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
       ${chipBox()}
-      <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
+      <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda com o trânsito</small></div>
       <div class="conta">${linhasConta(o)}</div>
-      ${o.podeDividir ? `<div class="share"><span><b>Dividir o carro</b><small>Até 3 pessoas, cada uma paga 35% menos</small></span><button class="sw ${S.dividida ? 'on' : ''}" data-act="dividir" aria-label="Dividir"><i></i></button></div>` : ''}
-      <div class="share"><span><b>É para outra pessoa?</b><small>Mãe, amigo, cliente… o motorista vê o nome dela</small></span><button class="sw ${S.outra ? 'on' : ''}" data-act="outra" aria-label="Para outra pessoa"><i></i></button></div>
+      ${o.podeDividir ? `<div class="share"><span><b>Dividir o carro</b><small>Até 3 pessoas, 35% menos cada</small></span><button class="sw ${S.dividida ? 'on' : ''}" data-act="dividir" aria-label="Dividir"><i></i></button></div>` : ''}
+      <div class="share"><span><b>É para outra pessoa?</b></span><button class="sw ${S.outra ? 'on' : ''}" data-act="outra" aria-label="Para outra pessoa"><i></i></button></div>
       ${S.outra ? `<label class="field"><span>Nome de quem vai no carro</span><input id="paraNome" maxlength="60" value="${esc(S.paraNome)}" placeholder="Ex.: Dona Maria"></label>` : ''}
       <div class="chips">${Object.entries(PAG).map(([k, v]) => `<button class="chip ${S.pay === k ? 'on' : ''}" data-act="pay" data-v="${k}">${v}</button>`).join('')}</div>
-      <p class="hint">Você paga direto ao motorista, no fim da corrida. O app não cobra nada.</p>
+      <p class="hint">Pagamento direto ao motorista, no fim da corrida.</p>
       <button class="btn" id="bChamar" data-act="chamar">Chamar motorista · ${brl(o.precoFinal)}</button>`;
     },
   },
@@ -197,6 +196,25 @@ const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom d
 function viagemHtml(h, i, mostrarBotao = true) {
   return `<div class="viagem"><button class="main" data-act="recibo" data-i="${i}"><span class="ic">${ic('carro')}</span><span><b>${esc(h.destino_nome)}</b><small>${fmtData(h.criado_em)} · ${brl(h.preco)} · ${PAG[h.pagamento]}</small></span></button>${mostrarBotao ? `<button class="de-novo" data-act="pedir-de-novo" data-i="${i}">Pedir de novo</button>` : ''}</div>`;
 }
+/** Cartões de "Explorar": outras cidades com a tarifa, convidar amigos e suporte. */
+function tilesExplorar() {
+  const cidades = Object.values(S.tarifas || {}).filter((t) => t && t.cidade && t.cidade !== CIDADE_BASE && t.ativa !== false).sort((a, b) => a.base - b.base).slice(0, 6);
+  const zap = S.cfg && S.cfg.whatsapp ? digits(S.cfg.whatsapp) : '';
+  const tiles = [
+    ...cidades.map((t) => `<button class="hub-tile" data-act="cidade" data-c="${esc(t.cidade)}"><i>${ic('mapa', { tam: 22 })}</i><b>${esc(t.cidade)}</b><small>a partir de ${brl(t.base)}</small></button>`),
+    `<button class="hub-tile" data-act="convidar"><i>${ic('compartilhar', { tam: 22 })}</i><b>Convidar amigos</b><small>Mande o link</small></button>`,
+    zap.length >= 10 ? `<a class="hub-tile" href="https://wa.me/${zap.startsWith('55') ? zap : '55' + zap}" target="_blank" rel="noopener"><i>${ic('chat', { tam: 22 })}</i><b>Ajuda</b><small>Falar com a gente</small></a>` : '',
+  ].filter(Boolean);
+  return `<h4>Explorar</h4><div class="hub-tiles">${tiles.join('')}</div>`;
+}
+async function convidarAmigos() {
+  const url = location.origin + '/';
+  const texto = `Peça corridas pela ${(S.cfg && S.cfg.nome) || 'Rush Corridas'}: ${url}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: (S.cfg && S.cfg.nome) || 'Rush Corridas', text: 'Peça corridas pelo app', url }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(texto); toast('Link copiado. É só colar na conversa.'); } catch (e) { toast(url, 8000); }
+}
 function htmlInicio() {
   const aba = S.hubAba || 'inicio';
   const p = S.perfil || {};
@@ -206,22 +224,19 @@ function htmlInicio() {
     const aviso = S.cfg && S.cfg.aviso ? `<div class="aviso">${esc(S.cfg.aviso)}</div>` : '';
     corpo = `${aviso}<button class="hub-pedir" data-act="pedir"><span class="lupa">${ic('lupa', { tam: 22 })}</span><span><small>Pedir corrida</small><b>Para onde vamos?</b></span><i>›</i></button>
       ${chipBox(false)}
-      ${S.favs.length ? `<h4>Seus lugares</h4>${blocoFavs()}` : `<button class="hub-add" data-act="ajustes">${ic('estrela')} Salve Casa e Trabalho para pedir com um toque</button>`}
-      <div class="hub-cards">
-        <div class="hub-card c1"><b>${ic('cadeado')} Preço fechado</b><span>O valor que você vê é o que paga, mesmo com trânsito.</span></div>
-        <div class="hub-card c2"><b>${ic('escudo')} Viagem segura</b><span>Placa e foto do motorista e link para compartilhar a corrida.</span></div>
-      </div>
+      ${S.favs.length ? `<h4>Seus lugares</h4>${blocoFavs()}` : `<button class="hub-add" data-act="ajustes">${ic('estrela')} Salvar Casa e Trabalho</button>`}
+      <div class="hub-trust"><span>${ic('cadeado', { tam: 16 })} Preço fechado</span><span>${ic('escudo', { tam: 16 })} Verificados</span></div>
+      ${tilesExplorar()}
       <div class="hub-sec"><h4>Últimas corridas</h4>${S.historico.length > 3 ? '<button class="linkbtn" style="margin:0" data-act="hub-aba" data-v="corridas">Ver tudo</button>' : ''}</div>
-      ${S.historico.length ? S.historico.slice(0, 3).map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Suas corridas finalizadas aparecem aqui, para pedir de novo com um toque.</p>'}`;
+      ${S.historico.length ? S.historico.slice(0, 3).map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Suas corridas aparecem aqui.</p>'}`;
   } else if (aba === 'corridas') {
-    corpo = `<h3>Suas corridas</h3>${S.historico.length ? S.historico.map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Quando você fizer uma corrida, ela aparece aqui com o recibo.</p>'}`;
+    corpo = `<h3>Suas corridas</h3>${S.historico.length ? S.historico.map((h, i) => viagemHtml(h, i)).join('') : '<p class="hint">Suas corridas aparecem aqui.</p>'}`;
   } else {
     const tg = (on, act) => `<button class="tgl ${on ? 'on' : ''}" data-act="${act}" aria-label="alternar"></button>`;
     corpo = `<div class="hub-conta">${avatar(p, 84)}<b>${esc(p.nome)}</b><small>Passageiro</small></div>
-      <button class="mrow" data-act="perfil"><span class="ic">${ic('pessoa')}</span><span><b>Meu perfil</b><small>Nome, celular e contato de emergência</small></span><em>›</em></button>
-      <button class="mrow" data-act="ajustes"><span class="ic">${ic('ajustes')}</span><span><b>Ajustes e lugares favoritos</b><small>Mapa, sons, pagamento e avisos</small></span><em>›</em></button>
+      <button class="mrow" data-act="perfil"><span class="ic">${ic('pessoa')}</span><span><b>Meu perfil</b></span><em>›</em></button>
+      <button class="mrow" data-act="ajustes"><span class="ic">${ic('ajustes')}</span><span><b>Lugares favoritos e ajustes</b></span><em>›</em></button>
       <div class="mrow nolink"><span class="ic">${ic('lua')}</span><span><b>Tema escuro</b></span>${tg(lerModo(), 'p-escuro')}</div>
-      <div class="mrow nolink"><span class="ic">${ic('frasco')}</span><span><b>Nova tela de início</b><small>Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
       <button class="mrow sair" data-act="sair"><span class="ic">${ic('sair')}</span><span><b>Sair da conta</b></span></button>`;
   }
   const tab = (v, icone, nome) => `<button class="${aba === v ? 'on' : ''}" data-act="hub-aba" data-v="${v}"><i>${ic(icone, { tam: 24 })}</i>${nome}</button>`;
@@ -336,7 +351,7 @@ function htmlCorrida() {
   const placa = m ? `<div class="placa-br"><i>BRASIL</i><b>${esc(m.placa)}</b></div>` : '';
   const motCard = m ? `<div class="mot-card">
       <div class="mot-av">${avatar(S.motPerfil, 64)}<span class="mot-nota">${ic('estrela', { tam: 13, cheio: true })} ${nota}</span></div>
-      <div class="mot-info"><b>${esc(nomeMot)}${m.status === 'aprovado' ? `<i class="selo" title="Motorista verificado pela Rota Justa" aria-label="Motorista verificado">${ic('escudo', { tam: 15 })}</i>` : ''}</b><span><i class="cor" style="background:${corCss(m.veiculo_cor)}"></i>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())}</span><small>${Number(m.total_corridas || 0)} corridas</small></div>
+      <div class="mot-info"><b>${esc(nomeMot)}${m.status === 'aprovado' ? `<i class="selo" title="Motorista verificado pela Rush Corridas" aria-label="Motorista verificado">${ic('escudo', { tam: 15 })}</i>` : ''}</b><span><i class="cor" style="background:${corCss(m.veiculo_cor)}"></i>${esc(m.veiculo_modelo)} ${esc(String(m.veiculo_cor).toLowerCase())}</span><small>${Number(m.total_corridas || 0)} corridas</small></div>
       ${placa}</div>` : '';
 
   if (c.status === 'buscando') {
@@ -344,7 +359,7 @@ function htmlCorrida() {
       <h2>Chamando motoristas<span class="pontos"></span></h2></div>
       ${chipBox()}
       <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
-      ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
+      ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>.</div>` : ''}
       <div class="acoes3"><button data-act="compartilhar"><i>${ic('compartilhar')}</i><span>Compartilhar</span></button><button data-act="cancelar" class="perigo"><i>${ic('x')}</i><span>Cancelar</span></button></div>`;
   }
   if (c.status === 'cancelada') {
@@ -365,7 +380,7 @@ function htmlCorrida() {
   return `<div class="stt"><span class="selo-st ${c.status}">${st[0]}</span><h2>${st[1]}</h2></div>
     ${c.status === 'chegou' ? '<p class="hint" style="margin:0 0 6px">Confira a placa e entre no carro.</p>' : `<div id="etaBox">${etaHtml()}</div>`}
     ${motCard}${codigo}
-    ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>. Compartilhe a viagem para ela acompanhar.</div>` : ''}
+    ${c.para_nome ? `<div class="note">Corrida para <b>${esc(c.para_nome)}</b>.</div>` : ''}
     <div class="acoes3"><button id="btnChat" data-act="chat-abrir">${chatLabel()}</button><button data-act="compartilhar"><i>${ic('compartilhar')}</i><span>${S.compartilhando ? 'Compartilhando' : 'Compartilhar'}</span></button><button data-act="sos" class="perigo"><i class="sos-sel">SOS</i><span>Emergência</span></button></div>
     ${S.compartilhando ? '<button class="linkbtn" data-act="parar-comp">Parar de compartilhar</button>' : ''}
     <div class="preco-lin"><span>Preço fechado</span><b>${brl(c.preco)}</b><em>${pag}</em></div>
@@ -388,7 +403,7 @@ async function compartilhar() {
   const { data: tok, error } = await sb.rpc('criar_link_viagem', { p_corrida: c.id });
   if (error || !tok) return toast('Não consegui criar o link agora. Tente de novo.');
   const url = `${location.origin}/viagem/#${tok}`;
-  const texto = `Estou em uma corrida pelo Rota Justa. Acompanhe minha viagem ao vivo: ${url}`;
+  const texto = `Estou em uma corrida pelo Rush Corridas. Acompanhe minha viagem ao vivo: ${url}`;
   S.compartilhando = true;
   if (navigator.share) {
     try { await navigator.share({ title: 'Minha viagem', text: texto }); render(); return; } catch (e) { if (e && e.name === 'AbortError') { render(); return; } }
@@ -407,7 +422,7 @@ const MOTIVOS = { comportamento: 'Comportamento', seguranca: 'Segurança', cobra
 function htmlDenunciar() {
   const nome = S.motPerfil ? S.motPerfil.nome.split(' ')[0] : 'motorista';
   return `<button class="back" data-act="den-voltar">‹ Voltar</button><h2>Denunciar ou bloquear</h2>
-    <p class="hint">Conte o que aconteceu com ${esc(nome)}. O administrador analisa cada denúncia.</p>
+    <p class="hint">Conte o que aconteceu com ${esc(nome)}.</p>
     <div class="chips">${Object.entries(MOTIVOS).map(([k, v]) => `<button class="chip ${S.denMotivo === k ? 'on' : ''}" data-act="den-motivo" data-v="${k}">${v}</button>`).join('')}</div>
     <label class="field"><span>O que aconteceu (opcional)</span><textarea id="denTxt" maxlength="500" rows="3" placeholder="Descreva em poucas palavras"></textarea></label>
     <div class="share"><span><b>Bloquear também</b><small>${esc(nome)} não poderá aceitar suas corridas</small></span><button class="sw ${S.denBloq ? 'on' : ''}" data-act="den-bloq" aria-label="Bloquear também"><i></i></button></div>
@@ -475,7 +490,7 @@ async function atualizarEta(forcar) {
 function htmlSos() {
   const loc = S.mot && S.mot.lat != null ? [S.mot.lat, S.mot.lng] : [S.corrida.origem_lat, S.corrida.origem_lng];
   const m = S.mot || {};
-  const msg = `Preciso de ajuda. Estou numa corrida pelo app Rota Justa, no carro ${m.veiculo_modelo || ''} ${m.veiculo_cor || ''}, placa ${m.placa || ''}, motorista ${S.motPerfil ? S.motPerfil.nome : ''}. Minha localização: https://www.openstreetmap.org/?mlat=${loc[0].toFixed(5)}&mlon=${loc[1].toFixed(5)}#map=17/${loc[0].toFixed(5)}/${loc[1].toFixed(5)}`;
+  const msg = `Preciso de ajuda. Estou numa corrida pelo app Rush Corridas, no carro ${m.veiculo_modelo || ''} ${m.veiculo_cor || ''}, placa ${m.placa || ''}, motorista ${S.motPerfil ? S.motPerfil.nome : ''}. Minha localização: https://www.openstreetmap.org/?mlat=${loc[0].toFixed(5)}&mlon=${loc[1].toFixed(5)}#map=17/${loc[0].toFixed(5)}/${loc[1].toFixed(5)}`;
   const ph = digits(S.privado && S.privado.emergencia_telefone);
   const wa = ph.length >= 10 ? `https://wa.me/${ph.length <= 11 ? '55' + ph : ph}?text=${encodeURIComponent(msg)}` : '';
   return `<button class="back" data-act="sos-off">‹ Voltar à corrida</button><h2>Emergência</h2>
@@ -516,7 +531,7 @@ function htmlRecibo() {
       <div class="rrow"><span>Pagamento</span><b>${PAG[h.pagamento]}${h.dividida ? ' · carro dividido' : ''}</b></div>
       <div class="rrow"><span>Total</span><b style="font-size:18px">${brl(h.preco)}</b></div>
     </div>
-    <p class="hint">Valor pago direto ao motorista. O app não cobrou nada.</p>`;
+    <p class="hint">Pago direto ao motorista.</p>`;
 }
 
 /* ------------------------------------------------------------------ mapa */
@@ -628,16 +643,14 @@ function htmlAjustes() {
     <button class="ghostbtn" style="margin-top:0" data-act="fav-embarque">Usar meu embarque: ${esc(S.origem.nome)}</button>
     <button class="ghostbtn" style="margin-top:0" data-act="fav-mapa">${ic('mapa')} Marcar no mapa</button>
     <div class="sec">Mapa e corrida</div>
-    <div class="opc"><span>Tema escuro<small>App e mapa em cores escuras</small></span>${tg(escuro, 'p-escuro')}</div>
+    <div class="opc"><span>Tema escuro</span>${tg(escuro, 'p-escuro')}</div>
     <div class="opc" style="display:block"><span>Estilo do mapa</span><div class="seg" style="margin-top:8px">${Object.entries(ESTILOS).map(([k, v]) => `<button class="${mp && mp.estilo() === k ? 'on' : ''}" data-act="p-estilo" data-v="${k}">${v.nome}</button>`).join('')}</div></div>
-    <div class="opc"><span>Nova tela de início (teste)<small>Início, corridas e conta. Desligue para voltar à tela antiga</small></span>${tg(S.pref.hub, 'p-hub')}</div>
-    <div class="opc"><span>Texto grande<small>Aumenta as letras do aplicativo</small></span>${tg(lerFonte(), 'p-fonte')}</div>
-    <div class="opc"><span>Vibração<small>Vibrar quando o motorista aceitar ou chegar</small></span>${tg(vibracaoLigada(), 'p-vibrar')}</div>
-    <div class="opc"><span>Mostrar carros online no mapa<small>Veja os motoristas perto de você</small></span>${tg(S.pref.carros, 'p-carros')}</div>
-    <div class="opc"><span>Sons de aviso<small>Toca quando o motorista aceita</small></span>${tg(!emMudo(), 'p-som')}</div>
-    <div class="opc" style="display:block"><span>Pagamento padrão</span><div class="seg" style="margin-top:8px">${Object.entries(PAG).map(([k, v]) => `<button class="${S.pref.pay === k ? 'on' : ''}" data-act="p-pay" data-v="${k}">${v}</button>`).join('')}</div></div>
+    <div class="opc"><span>Vibração</span>${tg(vibracaoLigada(), 'p-vibrar')}</div>
+    <div class="opc"><span>Carros online no mapa</span>${tg(S.pref.carros, 'p-carros')}</div>
+    <div class="opc"><span>Sons de aviso</span>${tg(!emMudo(), 'p-som')}</div>
     <div class="sec">Avisos e segurança</div>
-    ${(() => { const e = estadoPush(); return `<div class="opc"><span>Avisos no celular<small>${esc(textoPush[e] || '')}</small></span><button class="tgl ${e === 'ativo' ? 'on' : ''}" data-act="p-push" aria-label="alternar"></button></div>`; })()}
+    ${(() => { const e = estadoPush(); return `<div class="opc"><span>Avisos no celular${e === 'ativo' ? '' : `<small>${esc(textoPush[e] || '')}</small>`}</span><button class="tgl ${e === 'ativo' ? 'on' : ''}" data-act="p-push" aria-label="alternar"></button></div>`; })()}
+    <div class="opc"><span>Testar som e aviso</span><button class="linkbtn" style="margin:0" data-act="p-testar">testar</button></div>
     <div class="opc"><span>Motoristas bloqueados<small>${S.nBloq ? `${S.nBloq} bloqueado${S.nBloq > 1 ? 's' : ''}` : 'Ninguém bloqueado'}</small></span>${S.nBloq ? '<button class="linkbtn" style="margin:0" data-act="desbloquear-todos">desbloquear</button>' : ''}</div>
     <div class="sec">Conta</div>
     <button class="ghostbtn" data-act="perfil">${ic('pessoa')} Meu perfil e histórico</button>
@@ -792,6 +805,8 @@ async function acao(a, d) {
 
     // ajustes e favoritos
     case 'p-estilo': if (mp) mp.setEstilo(d.v); render(); break;
+    case 'convidar': convidarAmigos(); break;
+    case 'p-testar': iniciarAudio(); avisoChegou(); toast(await testarAviso(sb), 9000); break;
     case 'p-push': {
       const e = estadoPush();
       if (e === 'ativo') await desativarPush(sb);
@@ -813,7 +828,7 @@ async function acao(a, d) {
     case 'den-bloq': S.denBloq = !S.denBloq; render(); break;
     case 'den-enviar': enviarDenuncia(); break;
     case 'bloquear': bloquearMotorista(); break;
-    case 'desbloquear-todos': if (confirm('Desbloquear todos os motoristas?')) { await sb.from('bloqueios').delete().eq('user_id', S.uid); await carregarBloqueios(); render(); } break;
+    case 'desbloquear-todos': if (await confirmar('Desbloquear todos os motoristas?', '', { ok: 'Desbloquear' })) { await sb.from('bloqueios').delete().eq('user_id', S.uid); await carregarBloqueios(); render(); } break;
     case 'ajustes': S.bFav = { msg: '', itens: [] }; ir('ajustes'); break;
     case 'ajustes-voltar': ir(S.corrida && ['buscando', 'aceita', 'chegou', 'em_andamento', 'finalizada'].includes(S.corrida.status) ? 'corrida' : telaInicial()); break;
     case 'p-escuro': if (mp) mp.setEscuro(!lerModo()); else setModo(!lerModo()); render(); break;
@@ -838,7 +853,7 @@ async function acao(a, d) {
       }, () => toast('Não consegui pegar a localização. Libere o acesso no navegador.'), { enableHighAccuracy: true, timeout: 8000 });
       break;
     case 'fav-mapa': if (!(S.favRot || '').trim()) return toast('Dê um nome ao lugar primeiro (ex.: Casa).'); ir('mapa-fav'); break;
-    case 'fav-del': { const x = S.favs[+d.i]; if (x && confirm(`Remover "${x.rotulo}"?`)) { await sb.from('locais_favoritos').delete().eq('id', x.id); await carregarFavs(); render(); } break; }
+    case 'fav-del': { const x = S.favs[+d.i]; if (x && await confirmar(`Remover "${x.rotulo}"?`, '', { ok: 'Remover', perigo: true })) { await sb.from('locais_favoritos').delete().eq('id', x.id); await carregarFavs(); render(); } break; }
     case 'fav-ir': { const x = S.favs[+d.i]; if (x) escolherDestino({ nome: x.nome, lat: +x.lat, lng: +x.lng, cidade: cidadeTarifa({ lat: +x.lat, lng: +x.lng }) }); break; }
 
     // embarque
@@ -962,7 +977,7 @@ async function chamar() {
 }
 
 async function cancelar() {
-  if (!confirm('Cancelar esta corrida?')) return;
+  if (!(await confirmar('Cancelar a corrida?', '', { ok: 'Cancelar corrida', cancelar: 'Continuar', perigo: true }))) return;
   const { error } = await sb.rpc('cancelar_corrida', { p_id: S.corrida.id });
   if (error) return toast(msgErro(error));
   const { data } = await sb.from('corridas').select('*').eq('id', S.corrida.id).single();
