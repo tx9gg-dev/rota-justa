@@ -205,7 +205,28 @@ function tilesExplorar() {
     `<button class="hub-tile" data-act="convidar"><i>${ic('compartilhar', { tam: 22 })}</i><b>Convidar amigos</b><small>Mande o link</small></button>`,
     zap.length >= 10 ? `<a class="hub-tile" href="https://wa.me/${zap.startsWith('55') ? zap : '55' + zap}" target="_blank" rel="noopener"><i>${ic('chat', { tam: 22 })}</i><b>Ajuda</b><small>Falar com a gente</small></a>` : '',
   ].filter(Boolean);
-  return `<h4>Explorar</h4><div class="hub-tiles">${tiles.join('')}</div>`;
+  const seta = (act, rot, rot2) => `<button class="hub-seta" data-act="${act}" aria-label="${rot2}">${ic('seta', { tam: 18, rot })}</button>`;
+  return `<div class="hub-sec"><h4>Explorar</h4><span class="hub-setas">${seta('tiles-esq', -90, 'Ver anteriores')}${seta('tiles-dir', 90, 'Ver mais')}</span></div>
+    <div class="hub-tiles-wrap"><div class="hub-tiles" id="hubTiles">${tiles.join('')}</div></div>`;
+}
+/** Deixa claro que os cartões rolam: balança uma vez ao abrir, esmaece a ponta e liga/desliga as setas. */
+function dicaTiles() {
+  const el = document.getElementById('hubTiles');
+  if (!el) return;
+  const wrap = el.parentElement, sec = wrap.previousElementSibling;
+  const atualizar = () => {
+    const fim = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    wrap.classList.toggle('fim', fim);
+    const b = sec && sec.querySelectorAll('.hub-seta');
+    if (b && b.length === 2) { b[0].disabled = el.scrollLeft <= 4; b[1].disabled = fim; }
+  };
+  el.addEventListener('scroll', atualizar, { passive: true });
+  atualizar();
+  if (el.scrollWidth <= el.clientWidth + 8) { if (sec) sec.querySelector('.hub-setas').hidden = true; return; }
+  if (S.dicaTiles || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  S.dicaTiles = true;
+  setTimeout(() => { if (document.getElementById('hubTiles') === el) el.scrollTo({ left: 96, behavior: 'smooth' }); }, 700);
+  setTimeout(() => { if (document.getElementById('hubTiles') === el) el.scrollTo({ left: 0, behavior: 'smooth' }); }, 1500);
 }
 async function convidarAmigos() {
   const url = location.origin + '/';
@@ -701,6 +722,7 @@ function render() {
   sheet.innerHTML = (t.full ? '' : '<div class="alca" role="button" tabindex="0" aria-label="Recolher ou abrir o painel"></div>') + t.html();
   posFolha(!!S.folhaMin && !t.full);
   desenhar();
+  if (S.tela === 'inicio') dicaTiles();
 }
 function ir(tela) { S.tela = tela; S.folhaMin = false; render(); }
 
@@ -806,6 +828,7 @@ async function acao(a, d) {
     // ajustes e favoritos
     case 'p-estilo': if (mp) mp.setEstilo(d.v); render(); break;
     case 'convidar': convidarAmigos(); break;
+    case 'tiles-esq': case 'tiles-dir': { const el = $('#hubTiles'); if (el) el.scrollBy({ left: (act === 'tiles-dir' ? 1 : -1) * 260, behavior: 'smooth' }); break; }
     case 'p-testar': iniciarAudio(); avisoChegou(); toast(await testarAviso(sb), 9000); break;
     case 'p-push': {
       const e = estadoPush();

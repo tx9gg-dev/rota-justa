@@ -536,3 +536,21 @@ button .i,a .i{pointer-events:none}
 .marca-g span{font-size:12px;font-weight:800;letter-spacing:.5em;margin-right:-.5em;color:var(--coral)}
 @keyframes marcaEntra{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.marca-g{animation:none}}
+
+/* v13.1: "Explorar" mostra que rola (setas, ponta esmaecida, balanço ao abrir) */
+.hub-setas{display:flex;gap:8px}
+.hub-setas[hidden]{display:none}
+.hub-seta{width:34px;height:34px;border-radius:50%;background:var(--mint);color:var(--teal,var(--ink));display:grid;place-items:center;transition:transform .15s ease,opacity .2s ease}
+.hub-seta:active{transform:scale(.9)}
+.hub-seta:disabled{opacity:.35}
+.hub-tiles-wrap{position:relative}
+.hub-tiles-wrap::after{content:"";position:absolute;top:0;right:-20px;bottom:6px;width:56px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--card));opacity:1;transition:opacity .2s ease}
+.hub-tiles-wrap.fim::after{opacity:0}
+.hub-tile{width:124px}
+.hub-tiles{scroll-behavior:smooth}
+
+/* v13.1: títulos de seção na mesma fonte forte da saudação (antes: miúdos, em caixa alta, com cara de texto simples) */
+.sheet h4{font-size:16px;font-weight:800;letter-spacing:-.3px;text-transform:none;color:var(--ink);margin:16px 0 6px}
+.hub h4{font-size:20px;letter-spacing:-.5px;margin:22px 0 10px}
+.hub-sec h4{margin-bottom:10px}
+.hub h3,.sheet h3{font-weight:800}
