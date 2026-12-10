@@ -568,14 +568,16 @@ function iniciarGps() {
     (g) => {
       S.pos = [g.coords.latitude, g.coords.longitude];
       const agora = Date.now();
-      if (agora - ultimoEnvio > 5000 && S.online) {
+      // com corrida em andamento envia a cada ~2 s (o passageiro vê o carro andando ao vivo); parado, a cada 5 s
+      const intervalo = S.corrida && ['aceita', 'chegou', 'em_andamento'].includes(S.corrida.status) ? 2000 : 5000;
+      if (agora - ultimoEnvio > intervalo && S.online) {
         ultimoEnvio = agora;
         sb.from('motoristas').update({ lat: S.pos[0], lng: S.pos[1], loc_atualizada_em: new Date().toISOString() }).eq('id', S.uid).then(() => {});
       }
       if (S.tela === 'corrida' || S.tela === 'painel') desenhar();
       if (S.tela === 'corrida') atualizarNav();
     },
-    () => {}, { enableHighAccuracy: true, maximumAge: 4000 });
+    () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
 }
 function pararGps() {
   if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }

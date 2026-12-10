@@ -539,7 +539,7 @@ function desenhar() {
     pinoDestino(mp, d, c.destino_nome);
     linha(mp, (c.status === 'em_andamento' && me ? restante(me, S.rotaPts) : S.rotaPts) || [o, d], vindo ? { tracejada: true, opacidade: 0.55 } : {});
     if (vindo && S.eta && S.eta.pts && S.eta.status === 'aceita') linha(mp, restante(me, S.eta.pts), { cor: '#0E9F8E', largura: 6 });
-    if (me) moverCarro(mp, me); else removerCarro(mp);
+    if (me) moverCarro(mp, me, S.msCarro); else removerCarro(mp);
     enquadrar(mp, vindo ? [me, o] : (S.rotaPts || [o, d]), { chave: `r|${c.id}|${c.status}|${me ? 1 : 0}|${!!S.rotaPts}` });
   } else if (t === 'cidade' || t === 'mapa-destino') {
     removerCarro(mp);
@@ -1034,7 +1034,13 @@ function assinarMotorista(motId) {
   if (canalMot) sb.removeChannel(canalMot);
   canalMot = sb.channel('mot-' + motId)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'motoristas', filter: 'id=eq.' + motId }, (p) => {
-      if (S.mot) { S.mot = { ...S.mot, lat: p.new.lat, lng: p.new.lng }; desenhar(); atualizarEta(); }
+      if (S.mot) {
+        // o carro desliza durante o mesmo tempo que levou entre uma posição e outra: movimento contínuo, sem pulos nem paradas
+        const agora = performance.now();
+        S.msCarro = S.tPosMot ? Math.max(900, Math.min(4500, agora - S.tPosMot)) : undefined;
+        S.tPosMot = agora;
+        S.mot = { ...S.mot, lat: p.new.lat, lng: p.new.lng }; desenhar(); atualizarEta();
+      }
     })
     .subscribe();
 }

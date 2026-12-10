@@ -192,13 +192,13 @@ export function deslizar(mk, ll, ms) {
 }
 
 /** O carro do motorista da corrida (destaque). A primeira vez aparece parado; depois desliza. */
-export function moverCarro(mp, ll) {
+export function moverCarro(mp, ll, ms) {
   if (!mp || !ll) return;
   if (!mp.car) {
     mp.car = L.marker(ll, { icon: iconeCarro('var(--coral)', 1.1), interactive: false, zIndexOffset: 1000 }).addTo(mp.m);
     return;
   }
-  deslizar(mp.car, ll);
+  deslizar(mp.car, ll, ms);
 }
 export function removerCarro(mp) {
   if (mp && mp.car) {
