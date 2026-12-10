@@ -133,6 +133,17 @@ console.log('OK: todos os testes passaram');
   const r = await geo.buscarLugares('Rua Ramiro da Silva Rocha, 66', { perto: [-23.6, -51.65] });
   assert.equal(r.length, 1, 'só o endereço pesquisado: ' + r.map((x) => x.nome).join(' | '));
   assert.equal(r[0].nome, 'Rua Ramiro da Silva Rocha, 66'); assert.equal(r[0].aprox, false);
+  // sem número: a rua que a pessoa digitou vem primeiro, mesmo que outra rua esteja mais perto
+  geo.setBaseEnderecos(null);
+  const osm2 = [
+    { lat: '-23.6001', lon: '-51.6501', class: 'highway', type: 'residential', display_name: 'a', address: { road: 'Rua Capitão Francisco da Rocha', city: 'Jandaia do Sul' } },
+    { lat: '-23.62', lon: '-51.67', class: 'highway', type: 'residential', display_name: 'b', address: { road: 'Rua Ramiro da Silva Rocha', city: 'Jandaia do Sul' } },
+  ];
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => (String(u).includes('photon') ? { features: [] } : osm2) });
+  const r3 = await geo.buscarLugares('Ramiro da Silva Rocha', { perto: [-23.6, -51.65] });
+  assert.equal(r3[0].nome, 'Rua Ramiro da Silva Rocha', 'a rua digitada vem primeiro: ' + r3.map((x) => x.nome).join(' | '));
+  const r4 = await geo.buscarLugares('Rua Ramiro da Si', { perto: [-23.6, -51.65] });
+  assert.equal(r4[0].nome, 'Rua Ramiro da Silva Rocha', 'digitando pela metade também');
   // sem número digitado: continua mostrando várias opções
   geo.setBaseEnderecos(async () => []);
   const r2 = await geo.buscarLugares('Rua Rocha', { perto: [-23.6, -51.65] });
