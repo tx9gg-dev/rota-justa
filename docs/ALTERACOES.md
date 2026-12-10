@@ -69,3 +69,13 @@
   - Chuva: +25% (fraca), +30% (forte), +27% (marcada à mão). Corrida curta de R$ 12 vai para ~R$ 15–16. Teto de aumento 15%→30% (se ainda estava em 15). Entre cidades o aumento automático fica em no máximo 15%.
   - `site/shared/pricing.js`, `supabase/schema.sql` e o teste `tests/unit.mjs` seguem os mesmos valores.
 - Testes: `tests/hub-folha.mjs` (A–F), `smoke.mjs`, `unit.mjs`, `unit-mapa-escuro.mjs`, `admin-smoke.mjs` passam. **Não testado**: celular real, Supabase real, tiles reais, SQL do v7 (sem `psql` aqui).
+
+## v10.5 (achar a casa pelo número)
+- **Base de endereços com número (IBGE/CNEFE)**: nova tabela fechada `enderecos_base` e função `buscar_endereco` (`supabase/v8.sql`). Casa exata aparece como endereço normal; casa que não está na base é **estimada entre as vizinhas** (mesmo lado da rua) e marcada "posição aproximada".
+- **App**: a busca de destino (e da rua dentro da cidade) consulta a base e junta com o OpenStreetMap: número exato do OpenStreetMap primeiro, depois a base do IBGE, depois o resto. Se a base falhar ou estiver vazia, funciona como antes.
+- **Ajustar ponto**: quando o endereço é aproximado (ou sem número), a tela do preço destaca "Conferir e ajustar o ponto no mapa"; o mapa abre em cima do endereço com zoom de rua e **mantém o endereço digitado** (antes virava "Ponto marcado no mapa"). Cancelar volta para o preço.
+- **Script** `scripts/importar-cnefe.mjs` gera o CSV de cada cidade a partir do arquivo do IBGE; passo a passo em `docs/ENDERECOS.md`.
+- **Mapa**: o estilo já era o vetorial gratuito mais detalhado (OpenFreeMap "Liberty"); não mudou.
+- Testes: `tests/v8.sql` (rodado em PostgreSQL 16 real junto com a suíte de segurança, v5, v6), `tests/unit.mjs` (separar rua/número, juntar fontes, script), `tests/hub-folha.mjs` G. Também corrigido `tests/seguranca.sql` (Maringá centro = 76 desde o v7).
+- **Não testado**: o CSV real do IBGE (sem acesso ao site daqui), celular real, Supabase real.
+- Pendente para você: rodar `v7.sql` e `v8.sql`, baixar o CSV do IBGE e importar as cidades (docs/ENDERECOS.md).

@@ -78,6 +78,7 @@ export function createClient() {
         return { data: 'c1', error: null };
       }
       if (nome === 'motoristas_proximos') return { data: frotaOn ? [{ lat: -23.601, lng: -51.641 }, { lat: -23.605, lng: -51.645 }] : [], error: null };
+      if (nome === 'buscar_endereco') return { data: flag('mockBase', 'nao') === 'sim' ? [{ nome: 'Rua das Flores, 123', bairro: 'Centro', cidade: 'Jandaia do Sul', lat: -23.6012, lng: -51.6461, aprox: true }] : [], error: null };
       if (nome === 'ajuste_agora') return { data: { pct: 0, motivos: [], teto: 20 }, error: null };
       return { data: true, error: null };
     },

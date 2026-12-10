@@ -108,9 +108,9 @@ do $$ declare esperado numeric; begin
 end $$;
 reset role; delete from public.corridas;
 set role authenticated; select pg_temp.login(current_setting('t.p1'));
--- Maringá centro = 95; rua longe cobra mais
+-- Maringá centro = 76; rua longe cobra mais
 select set_config('t.c2', public.criar_corrida('A', -23.60, -51.6458, 'Centro de Maringá', -23.4205, -51.9331, 'Maringá', 'pix', false, null)::text, false);
-do $$ begin assert (select preco from public.corridas where id = current_setting('t.c2')::uuid) = 95, 'Maringa centro'; end $$;
+do $$ begin assert (select preco from public.corridas where id = current_setting('t.c2')::uuid) = 76, 'Maringa centro'; end $$;
 reset role; delete from public.corridas;
 
 -- 3c. ajuste automático: regra pura

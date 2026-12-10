@@ -12,6 +12,42 @@ const bairroOsm = (a) => a.neighbourhood || a.quarter || '';
 const NOM = 'https://nominatim.openstreetmap.org';
 const PHOTON = 'https://photon.komoot.io/api/';
 
+
+// ---------- Base própria de endereços com número (IBGE/CNEFE, no Supabase) ----------
+// O app registra a função que consulta o banco (setBaseEnderecos). Sem ela, ou se falhar, a busca segue só com o OpenStreetMap.
+let baseFn = null;
+export function setBaseEnderecos(fn) { baseFn = fn; }
+
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Separa "rua das flores, 123" em { rua: 'rua das flores', numero: 123 }. Sem número útil, devolve numero null. */
+export function separarEndereco(q) {
+  let t = semAcento(q).replace(/[^a-z0-9 ,/.\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  let numero = null;
+  // número no fim ("rua x 123", "rua x, 123", "rua x nº 123") ou logo depois de uma vírgula ("rua x, 123, cambira")
+  const m = t.match(/^(.*?)[ ,]+(?:n\.?[o°º]?\.? *)?(\d{1,5})$/) || t.match(/^(.*?), *(?:n\.?[o°º]?\.? *)?(\d{1,5})(?:[ ,\-].*)?$/);
+  if (m && m[1].replace(/[^a-z]/g, '').length >= 3) { t = m[1]; numero = +m[2]; }
+  t = t.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  // tira o tipo da via no começo ("rua", "av", "avenida"...) para casar com qualquer escrita
+  t = t.replace(/^(rua|r|avenida|av|travessa|tv|alameda|al|praca|pc|rodovia|rod|estrada|est|beco|viela)\.? +/, '');
+  return { rua: t, numero };
+}
+
+async function buscarBase(q, perto) {
+  if (!baseFn) return [];
+  const { rua, numero } = separarEndereco(q);
+  if (rua.length < 3) return [];
+  try {
+    const rows = await baseFn({ rua, numero, lat: perto[0], lng: perto[1] });
+    return (rows || []).map((r) => ({
+      nome: r.nome, sub: [r.bairro, r.cidade].filter(Boolean).join(' · '), tipo: '', cidade: r.cidade || '',
+      lat: +r.lat, lng: +r.lng, semNumero: !!r.aprox, aprox: !!r.aprox, base: true,
+    })).filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+  } catch (e) {
+    return [];
+  }
+}
+
 async function getJson(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -58,6 +94,11 @@ export async function buscarEndereco(q, { perto = CENTER } = {}) {
 
 /** Busca só dentro de uma cidade (cidade = {cidade, lat, lng}). Ruas de outras cidades não entram. */
 export async function buscarNaCidade(q, cidade) {
+  const daBase = (await buscarBase(q, [cidade.lat, cidade.lng])).filter((r) => hav([cidade.lat, cidade.lng], [r.lat, r.lng]) < 30);
+  const osm = await buscarNaCidadeOsm(q, cidade).catch((e) => { if (daBase.length) return []; throw e; });
+  return juntar(daBase, osm, q);
+}
+async function buscarNaCidadeOsm(q, cidade) {
   const d = 0.15;
   const vb = `${cidade.lng - d},${cidade.lat + d},${cidade.lng + d},${cidade.lat - d}`;
   const consulta = `${q}, ${cidade.cidade}`;
@@ -134,20 +175,42 @@ function lugarPhoton(f) {
 export async function buscarLugares(q, { perto = CENTER } = {}) {
   const d = 0.3;
   const vb = `${perto[1] - d},${perto[0] + d},${perto[1] + d},${perto[0] - d}`;
-  const [n, p] = await Promise.allSettled([
+  const [n, p, b] = await Promise.allSettled([
     getJson(`${NOM}/search?format=json&addressdetails=1&countrycodes=br&limit=8&accept-language=pt-BR&viewbox=${vb}&q=${encodeURIComponent(q)}`),
     getJson(`${PHOTON}?limit=8&lat=${perto[0]}&lon=${perto[1]}&q=${encodeURIComponent(q)}`),
+    buscarBase(q, perto),
   ]);
-  if (n.status === 'rejected' && p.status === 'rejected') throw new Error('sem busca');
+  const daBase = b.status === 'fulfilled' ? b.value : [];
+  if (n.status === 'rejected' && p.status === 'rejected' && !daBase.length) throw new Error('sem busca');
   const todos = [
     ...(p.status === 'fulfilled' ? (p.value.features || []).map(lugarPhoton) : []),
     ...(n.status === 'fulfilled' ? n.value.map(lugarNominatim) : []),
   ].filter((r) => r.nome && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+  return juntar(daBase, todos, q, perto);
+}
+
+/**
+ * Junta a base do IBGE com o OpenStreetMap. Casa com o número exato no OpenStreetMap (mapeada por gente) vem primeiro;
+ * depois a base do IBGE (casa exata, depois estimada); depois o resto, do mais perto para o mais longe.
+ */
+function juntar(daBase, osm, q, perto = null) {
+  const temNumero = /\b\d{1,5}\b/.test(q);
+  const lista = [...daBase, ...osm].filter((r) => r.nome && Number.isFinite(r.lat) && Number.isFinite(r.lng));
   const vistos = [];
-  const unicos = todos.filter((r) => {
+  const unicos = [];
+  const ordenados = [...lista].sort((a, b) => peso(a, temNumero) - peso(b, temNumero));
+  for (const r of ordenados) {
     const ja = vistos.some((v) => hav([v.lat, v.lng], [r.lat, r.lng]) < 0.06 && (norm(v.nome) === norm(r.nome) || norm(v.nome).includes(norm(r.nome)) || norm(r.nome).includes(norm(v.nome))));
-    if (!ja) vistos.push(r);
-    return !ja;
-  });
-  return unicos.sort((a, b) => hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng])).slice(0, 8);
+    if (!ja) { vistos.push(r); unicos.push(r); }
+  }
+  const grupo = (r) => peso(r, temNumero);
+  return unicos.sort((a, b) => grupo(a) - grupo(b) || (perto ? hav(perto, [a.lat, a.lng]) - hav(perto, [b.lat, b.lng]) : 0)).slice(0, 8);
+}
+function peso(r, temNumero) {
+  const comNumero = /,\s*\d/.test(r.nome);
+  if (temNumero && comNumero && !r.semNumero && !r.base) return 0;   // OpenStreetMap com o número exato
+  if (r.base && !r.aprox) return 1;                                   // base do IBGE, casa exata
+  if (r.base && temNumero) return 2;                                  // base do IBGE, posição estimada
+  if (r.base) return 3.5;                                             // só a rua, sem número: o OpenStreetMap tem o traçado melhor
+  return 3;                                                           // o resto
 }

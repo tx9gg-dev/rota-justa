@@ -190,4 +190,30 @@ const ty = async (p) => p.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(
   assert.deepEqual(erros, []);
   console.log('ok F: texto grande e vibração');
 }
+
+// G. casa por número: base do IBGE devolve posição aproximada, o app avisa e abre o ajuste no mapa
+{
+  const { p, erros } = await pagina({ mockBase: 'sim' });
+  await p.goto(base + '/');
+  await p.waitForSelector('.hub-pedir'); await p.click('.hub-pedir');
+  await p.waitForSelector('#qDest');
+  await p.fill('#qDest', 'Rua das Flores, 123'); await p.press('#qDest', 'Enter');
+  await p.waitForSelector('[data-act=pick-dest]');
+  const linha = await texto(p, '[data-act=pick-dest]');
+  assert.match(linha, /Rua das Flores, 123/); assert.match(linha, /posição aproximada/);
+  const rpc = await p.evaluate(() => window.__rpc.find((x) => x.nome === 'buscar_endereco').args);
+  assert.deepEqual([rpc.p_rua, rpc.p_numero], ['das flores', 123]);
+  await p.click('[data-act=pick-dest]');
+  await p.waitForSelector('[data-act=ajustar-ponto]');
+  assert.match(await texto(p, '#sheet'), /aproximada/);
+  assert.match(await texto(p, '[data-act=ajustar-ponto]'), /Conferir e ajustar/);
+  await p.click('[data-act=ajustar-ponto]');
+  await p.waitForSelector('text=Toque na casa certa');
+  assert.match(await texto(p, '#sheet'), /Rua das Flores, 123/);
+  await p.screenshot({ path: '/tmp/ajuste-ponto.png' });
+  await p.click('[data-act=cidade-voltar]');
+  await p.waitForSelector('#bChamar');   // cancelar volta para o preço, sem perder o destino
+  assert.deepEqual(erros, []);
+  console.log('ok G: número da casa (base IBGE), aviso e ajuste de ponto');
+}
 await b.close(); srv.close();

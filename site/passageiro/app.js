@@ -5,7 +5,7 @@ import { isValidCpf, formatCpf, formatTel, digits, maskCpf } from '../shared/cpf
 import { TARIFAS_PADRAO, LOCAL, calcularPreco, hav } from '../shared/pricing.js';
 import { mostrarIntro } from '../shared/intro.js';
 import { iniciarAudio, aviso, emMudo, alternarMudo, avisoChegou, vibracaoLigada, setVibracao } from '../shared/som.js';
-import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota } from '../shared/geo.js';
+import { buscarEndereco, buscarLugares, buscarNaCidade, reverso, rota, setBaseEnderecos } from '../shared/geo.js';
 import { carregarConfig, configLocal, lerModo, setModo, lerFonte, setFonte } from '../shared/tema.js';
 import { criarMapa, limpar, ponto, destino as pinoDestino, linha, enquadrar, moverCarro, removerCarro, numerado, frota } from '../shared/map.js';
 import { rotaPassos, fmtMin, fmtDist, restante } from '../shared/nav.js';
@@ -91,7 +91,9 @@ const TELAS = {
     html: () => `<button class="back" data-act="embarque-voltar">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque no ponto exato onde você quer embarcar.</div>`,
   },
   'mapa-destino': {
-    html: () => `<button class="back" data-act="cidade-voltar">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque na casa ou no lugar exato em ${esc(S.cidade ? S.cidade.cidade : 'destino')}.</div>`,
+    html: () => S.ajustando
+      ? `<button class="back" data-act="cidade-voltar">‹ Cancelar</button><h2>Toque na casa certa</h2><div class="note">O mapa abriu perto de <b>${esc(S.ajustando.nome)}</b>. Dê zoom e toque na porta exata; o endereço fica como você digitou.</div>`
+      : `<button class="back" data-act="cidade-voltar">‹ Cancelar</button><h2>Toque no mapa</h2><div class="note">Dê zoom e toque na casa ou no lugar exato em ${esc(S.cidade ? S.cidade.cidade : 'destino')}.</div>`,
   },
 
   cidade: {
@@ -117,8 +119,8 @@ const TELAS = {
       <div class="shortcut">${rpOrigem()}
         <button class="rp" data-act="voltar-destino"><i class="dot sq"></i><span><small>Destino</small><b>${esc(S.destino.nome)}</b></span><u>alterar</u></button>
       </div>
-      ${S.destino.semNumero ? '<div class="note">Esse endereço não tem o número exato no mapa. Ajuste o ponto pra o motorista chegar na porta certa.</div>' : ''}
-      <button class="ghostbtn" style="margin:0 0 8px" data-act="ajustar-ponto">📍 Ajustar ponto no mapa</button>
+      ${S.destino.semNumero ? `<div class="note">${S.destino.aprox ? 'Achei o endereço, mas a posição da casa é aproximada.' : 'Esse endereço não tem o número exato no mapa.'} <b>Confira o ponto</b> para o motorista chegar na porta certa.</div>` : ''}
+      <button class="ghostbtn" style="margin:0 0 8px${S.destino.semNumero ? ';border-color:var(--coral);color:var(--coral);font-weight:800' : ''}" data-act="ajustar-ponto">📍 ${S.destino.semNumero ? 'Conferir e ajustar o ponto no mapa' : 'Ajustar ponto no mapa'}</button>
       <a class="linkbtn" style="margin:0 0 8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${S.origem.lat},${S.origem.lng}&destination=${S.destino.lat},${S.destino.lng}&travelmode=driving">Ver a rota no Google Maps ↗</a>
       ${chipBox()}
       <div class="price"><span>Preço travado</span><strong>${brl(o.precoFinal)}</strong><small>${km1(o.km)} km · não muda no caminho, nem com trânsito</small></div>
@@ -261,7 +263,7 @@ function listaLugares(b, act, comPreco = false) {
   if (!b.itens.length) return msg;
   return `${msg}<div class="list">${b.itens.map((r, i) => {
     const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: tarifaDe(cidadeTarifa(r)), ajustePct: pctAgora(), local: localCfg() }).preco)}</em>` : '';
-    const sub = [r.tipo ? `<span class="tipo">${esc(r.tipo)}</span>` : '', esc(r.sub), r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · ');
+    const sub = [r.tipo ? `<span class="tipo">${esc(r.tipo)}</span>` : '', esc(r.sub), r.aprox ? 'posição aproximada' : r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · ');
     return `<button class="row lugar" data-act="${act}" data-i="${i}"><span class="num">${i + 1}</span><span><b>${esc(r.nome)}</b><small>${sub}</small></span>${preco}</button>`;
   }).join('')}</div>`;
 }
@@ -272,7 +274,7 @@ function blocoBusca(b, act, comPreco = false) {
   const t = comPreco && S.cidade ? tarifaDe(S.cidade.cidade) : null;
   return `${msg}<div class="list">${b.itens.map((r, i) => {
     const preco = comPreco ? `<em>${brl(calcularPreco({ origem: S.origem, destino: r, tarifa: t, ajustePct: pctAgora(), local: localCfg() }).preco)}</em>` : '';
-    return `<button class="row" data-act="${act}" data-i="${i}"><span><b>${esc(r.nome)}</b><small>${esc([r.sub, r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · '))}</small></span>${preco}</button>`;
+    return `<button class="row" data-act="${act}" data-i="${i}"><span><b>${esc(r.nome)}</b><small>${esc([r.sub, r.aprox ? 'posição aproximada' : r.semNumero ? 'sem número exato' : ''].filter(Boolean).join(' · '))}</small></span>${preco}</button>`;
   }).join('')}</div>`;
 }
 
@@ -535,7 +537,10 @@ function desenhar() {
     enquadrar(mp, vindo ? [me, o] : (S.rotaPts || [o, d]), { chave: `r|${c.id}|${c.status}|${me ? 1 : 0}|${!!S.rotaPts}` });
   } else if (t === 'cidade' || t === 'mapa-destino') {
     removerCarro(mp);
-    if (S.cidade) enquadrar(mp, [[S.cidade.lat, S.cidade.lng]], { chave: 'cid|' + S.cidade.cidade });
+    if (S.ajustando) {
+      pinoDestino(mp, [S.ajustando.lat, S.ajustando.lng], S.ajustando.nome);
+      enquadrar(mp, [[S.ajustando.lat, S.ajustando.lng]], { chave: 'aj|' + S.ajustando.lat + '|' + S.ajustando.lng, zoom: 18 });
+    } else if (S.cidade) enquadrar(mp, [[S.cidade.lat, S.cidade.lng]], { chave: 'cid|' + S.cidade.cidade });
   } else {
     removerCarro(mp);
     const o = [S.origem.lat, S.origem.lng];
@@ -653,6 +658,11 @@ async function aoClicarMapa(ll) {
   } else if (S.tela === 'mapa-fav') {
     const n = await reverso(ll[0], ll[1]);
     salvarFav(n || 'Ponto marcado no mapa', ll[0], ll[1]);
+  } else if (S.tela === 'mapa-destino' && S.ajustando) {
+    // ajuste fino: mantém o endereço digitado, só troca o ponto
+    const a = S.ajustando;
+    S.ajustando = null;
+    escolherDestino({ nome: a.nome, lat: ll[0], lng: ll[1], cidade: a.cidade || cidadeTarifa({ lat: ll[0], lng: ll[1] }) });
   } else if (S.tela === 'mapa-destino') {
     const d = { nome: 'Ponto marcado no mapa', lat: ll[0], lng: ll[1] };
     d.cidade = cidadeTarifa(d);
@@ -722,6 +732,15 @@ function posFolha(min) {
   // escrever num campo com o painel escondido: abre de volta
   sheet.addEventListener('focusin', (e) => { if (S.folhaMin && e.target.matches && e.target.matches('input, textarea, select')) posFolha(false); });
 })();
+
+// Base de endereços com número (IBGE). Se o banco ainda não tem a tabela ou ela está vazia, a busca segue só com o mapa.
+if (sb) {
+  setBaseEnderecos(async ({ rua, numero, lat, lng }) => {
+    const { data, error } = await sb.rpc('buscar_endereco', { p_rua: rua, p_numero: numero, p_lat: lat, p_lng: lng });
+    if (error) throw error;
+    return data;
+  });
+}
 
 function escolherDestino(d) {
   if (S.origem.semGps) { toast('Primeiro defina seu embarque.'); S.voltarOrigem = 'home'; S.bOrigem = { msg: '', itens: [] }; ir('embarque'); pegarGps(); return; }
@@ -832,19 +851,19 @@ async function acao(a, d) {
       break;
     }
     case 'voltar-home': ir('home'); break;
-    case 'cidade-voltar': ir('home'); break;
+    case 'cidade-voltar': if (S.ajustando) { S.ajustando = null; ir('confirmar'); } else ir('home'); break;
     case 'aba2': S.aba2 = d.v; ir('home'); break;
     case 'precos': ir('precos'); break;
     case 'buscar-dest': buscar('#qDest', S.bDest, (q) => buscarLugares(q, { perto: [S.origem.lat, S.origem.lng] })); break;
-    case 'pick-dest': { const r = S.bDest.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: cidadeTarifa(r), semNumero: r.semNumero }); break; }
+    case 'pick-dest': { const r = S.bDest.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: cidadeTarifa(r), semNumero: r.semNumero, aprox: r.aprox }); break; }
     case 'centro-cidade': { const t = tarifaDe(S.cidade.cidade); escolherDestino({ nome: 'Centro de ' + t.cidade, lat: t.lat, lng: t.lng, cidade: t.cidade }); break; }
     case 'buscar-rua': buscar('#qRua', S.bRua, (q) => buscarNaCidade(q, S.cidade)); break;
-    case 'pick-rua': { const r = S.bRua.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: S.cidade.cidade, semNumero: r.semNumero }); break; }
+    case 'pick-rua': { const r = S.bRua.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: S.cidade.cidade, semNumero: r.semNumero, aprox: r.aprox }); break; }
     case 'marcar-destino': ir('mapa-destino'); break;
     case 'buscar-outro': buscar('#qOutro', S.bOutro, (q) => buscarEndereco(q)); break;
-    case 'pick-outro': { const r = S.bOutro.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: null, semNumero: r.semNumero }); break; }
+    case 'pick-outro': { const r = S.bOutro.itens[+d.i]; if (r) escolherDestino({ nome: r.nome, lat: r.lat, lng: r.lng, cidade: null, semNumero: r.semNumero, aprox: r.aprox }); break; }
     case 'voltar-destino': S.rotaPts = null; S.aba2 = 'destino'; ir('home'); break;
-    case 'ajustar-ponto': S.cidade = S.cidade || { cidade: S.destino.cidade || CIDADE_BASE, lat: S.destino.lat, lng: S.destino.lng }; ir('mapa-destino'); break;
+    case 'ajustar-ponto': S.ajustando = { nome: S.destino.nome, lat: S.destino.lat, lng: S.destino.lng, cidade: S.destino.cidade }; S.cidade = S.cidade || { cidade: S.destino.cidade || CIDADE_BASE, lat: S.destino.lat, lng: S.destino.lng }; ir('mapa-destino'); break;
 
     // confirmação
     case 'pay': S.pay = d.v; S.pref.pay = d.v; salvarPref(); render(); break;

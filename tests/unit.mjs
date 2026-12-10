@@ -81,3 +81,41 @@ console.log('OK: todos os testes passaram');
   assert.ok(chuva >= 15 && chuva <= 16, 'corrida curta na chuva: ' + chuva);
   console.log('OK: preços v10.4 (Cambira 30; curta na chuva ' + chuva + ')');
 }
+
+// v10.5: busca por número (base do IBGE) e script de importação
+{
+  const geo = await import('../site/shared/geo.js');
+  const sep = geo.separarEndereco;
+  assert.deepEqual(sep('Rua das Flores, 123'), { rua: 'das flores', numero: 123 });
+  assert.deepEqual(sep('av. Brasil 1500'), { rua: 'brasil', numero: 1500 });
+  assert.deepEqual(sep('Rua Ramiro da Silva Rocha nº 66'), { rua: 'ramiro da silva rocha', numero: 66 });
+  assert.deepEqual(sep('Rua 7 de Setembro'), { rua: '7 de setembro', numero: null });
+  assert.deepEqual(sep('Rua 7 de Setembro 150'), { rua: '7 de setembro', numero: 150 });
+  assert.deepEqual(sep('rua são joão, 45, cambira'), { rua: 'sao joao', numero: 45 });
+  assert.equal(sep('farmácia').numero, null);
+
+  // com a base ligada: casa exata e casa estimada aparecem, a exata do OpenStreetMap vem antes
+  let chamada = null;
+  geo.setBaseEnderecos(async (a) => { chamada = a; return [{ nome: 'Rua das Flores, 123', bairro: 'Centro', cidade: 'Jandaia do Sul', lat: -23.601, lng: -51.646, aprox: true }]; });
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => (String(u).includes('photon') ? { features: [] } : []) });
+  const r = await geo.buscarLugares('Rua das Flores, 123', { perto: [-23.6, -51.65] });
+  assert.equal(chamada.rua, 'das flores'); assert.equal(chamada.numero, 123);
+  assert.equal(r.length, 1); assert.equal(r[0].aprox, true); assert.equal(r[0].semNumero, true); assert.equal(r[0].sub, 'Centro · Jandaia do Sul');
+  // base fora do ar: segue só com o mapa, sem erro
+  geo.setBaseEnderecos(async () => { throw new Error('sem tabela'); });
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => (String(u).includes('photon') ? { features: [] } : [{ lat: '-23.6', lon: '-51.64', class: 'highway', type: 'residential', display_name: 'x', address: { road: 'Rua das Flores', city: 'Jandaia do Sul' } }]) });
+  const r2 = await geo.buscarLugares('Rua das Flores, 123', { perto: [-23.6, -51.65] });
+  assert.equal(r2.length, 1); assert.equal(r2[0].semNumero, true);
+  geo.setBaseEnderecos(null);
+
+  const imp = await import('../scripts/importar-cnefe.mjs');
+  assert.equal(imp.bonito('RAMIRO DA SILVA ROCHA'), 'Ramiro da Silva Rocha');
+  assert.equal(imp.bonito('XV DE NOVEMBRO'), 'XV de Novembro');
+  const ix = imp.acharColunas(['NUM_ENDERECO', 'LATITUDE', 'LONGITUDE', 'DSC_LOCALIDADE', 'NOM_TIPO_SEGLOGR', 'NOM_TITULO_SEGLOGR', 'NOM_SEGLOGR']);
+  const ctx = { lat0: -23.6, lng0: -51.6458, raio: 10, cidade: 'Jandaia do Sul' };
+  assert.equal(imp.linhaParaEndereco(['66', '-23.6001', '-51.6458', 'CENTRO', 'RUA', '', 'DAS FLORES'], ix, ctx).rua, 'Rua das Flores');
+  assert.equal(imp.linhaParaEndereco(['0', '-23.6001', '-51.6458', 'CENTRO', 'RUA', '', 'DAS FLORES'], ix, ctx), null, 'S/N não entra');
+  assert.equal(imp.linhaParaEndereco(['66', '-24.6', '-51.6458', 'CENTRO', 'RUA', '', 'DAS FLORES'], ix, ctx), null, 'longe não entra');
+  assert.equal(imp.linhaParaEndereco(['66', '-23,6001', '-51,6458', 'CENTRO', 'RUA', '', 'DAS FLORES'], ix, ctx).lat, -23.6001, 'vírgula decimal');
+  console.log('OK: busca por número (base IBGE) e importação');
+}

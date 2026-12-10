@@ -131,7 +131,7 @@ export function linha(mp, pts, { tracejada = false, cor = '#FF6B57', largura = 5
   L.polyline(pts, { color: cor, weight: largura, opacity: opacidade, lineCap: 'round', lineJoin: 'round', dashArray: tracejada ? '1 9' : null }).addTo(mp.g);
 }
 
-export function enquadrar(mp, pts, { baixo = 320, chave } = {}) {
+export function enquadrar(mp, pts, { baixo = 320, chave, zoom = 15 } = {}) {
   if (!mp) return;
   if (chave !== undefined) {
     if (mp.chave === chave) return;
@@ -140,7 +140,7 @@ export function enquadrar(mp, pts, { baixo = 320, chave } = {}) {
   if (pts && pts.length > 1) {
     mp.m.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [28, 70], paddingBottomRight: [28, baixo], animate: false, maxZoom: 16 });
   } else if (pts && pts.length === 1) {
-    mp.m.setView(pts[0], 15, { animate: false });
+    mp.m.setView(pts[0], zoom, { animate: false });
   }
 }
 
