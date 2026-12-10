@@ -257,6 +257,17 @@ const texto = async (p, sel) => (await p.textContent(sel)).replace(/\s+/g, ' ');
   assert.match(t, /esquerda/i);
   assert.match(await texto(p, '#navInfo'), /min.*até o embarque/);
   assert.equal(await p.locator('a[href*="google.com/maps"]').count(), 0, 'não deveria mandar para o Google Maps');
+  // barrinha: recolher o painel libera o mapa e o carro fica no meio da parte livre
+  await p.waitForSelector('#sheet .alca');
+  const antes = await p.evaluate(() => document.querySelector('#sheet').getBoundingClientRect().top);
+  await p.click('#sheet .alca');
+  await p.waitForSelector('#sheet.min');
+  await p.waitForTimeout(500);
+  const depois = await p.evaluate(() => document.querySelector('#sheet').getBoundingClientRect().top);
+  assert.ok(depois > antes + 60, `painel deveria descer (antes ${antes}, depois ${depois})`);
+  assert.ok(await p.locator('#bSeguir').isVisible(), 'botão Seguir continua à mostra com o painel recolhido');
+  await p.click('#sheet .alca');
+  await p.waitForFunction(() => !document.querySelector('#sheet').classList.contains('min'));
   assert.deepEqual(erros, []);
   console.log('ok 10: motorista navega dentro do app');
 }
